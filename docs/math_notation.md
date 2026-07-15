@@ -23,7 +23,7 @@ generic weight vector is written $\mathbf{1}^\top w=1$.
 
 Log returns add across time, whereas simple returns compound:
 
-$$
+```math
 \sum_{s=1}^{h} r_{t+s}
 =
 \log\!\left(\frac{P_{t+h}}{P_t}\right),
@@ -31,7 +31,7 @@ $$
 \prod_{s=1}^{h}(1+R_{t+s})-1
 =
 \frac{P_{t+h}}{P_t}-1.
-$$
+```
 
 These two return definitions agree only to first order for small changes; they are not
 interchanged implicitly.
@@ -72,18 +72,18 @@ A target calculated with data stamped $t$ cannot earn a return that has already 
 configured signal lag maps research targets to later executable weights. Asset returns then
 drift the post-trade weights according to
 
-$$
+```math
 w_{t+1,i}^-
 =
 \frac{w_{t,i}^+(1+R_{t,i})}
 {1+\sum_j w_{t,j}^+R_{t,j}}.
-$$
+```
 
 Under the default accounting convention,
 
-$$
+```math
 1+R_t^{\mathrm{net}}=(1-C_t)(1+G_t).
-$$
+```
 
 See [Backtesting methodology](backtesting.md) for the event order and drift-aware turnover.
 
@@ -102,6 +102,6 @@ See [Backtesting methodology](backtesting.md) for the event order and drift-awar
 ## Rendering on GitHub
 
 Inline mathematics uses dollar delimiters, for example `$R_t=P_t/P_{t-1}-1$`. Displayed
-mathematics uses a pair of dollar delimiters on separate lines. The documentation avoids custom
-LaTeX macros and unsupported document environments so the same source renders on GitHub and in
-the MkDocs site.
+mathematics uses fenced `math` blocks, which GitHub renders directly and MkDocs passes to
+MathJax through SuperFences. The documentation avoids custom LaTeX macros and unsupported
+document environments so the same source renders consistently in both places.

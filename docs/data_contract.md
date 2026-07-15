@@ -4,9 +4,9 @@
 
 Let $P=(P_{t,i})$ denote the price matrix. Before any analysis:
 
-$$
+```math
 P_{t,i}\in(0,\infty)
-$$
+```
 
 for every retained timestamp $t$ and asset $i$. The index must be chronological and
 unique; columns must be unique. A missing value is a data-quality event, not the number zero.
@@ -74,19 +74,19 @@ when interpreting results.
 The offline generator creates correlated log returns with a persistent hidden volatility
 regime. Its transition matrix $\Pi$ satisfies
 
-$$
+```math
 \Pr(S_t=j\mid S_{t-1}=i)=\Pi_{ij},
 \qquad
 \Pi_{ij}\geq0,
 \qquad
 \sum_j\Pi_{ij}=1.
-$$
+```
 
 Let $A$ be the number of periods per year and $\Delta t=1/A$. Conditional on regime $S_t$,
 the annual drift vector is $\mu_{S_t}$, the annual volatility vector is $\sigma_{S_t}$, and
 $D_{S_t}=\operatorname{diag}(\sigma_{S_t})$. The simulated log-return vector is
 
-$$
+```math
 r_t
 =
 \left(
@@ -96,16 +96,16 @@ r_t
 D_{S_t}Lz_t\sqrt{\Delta t},
 \qquad
 z_t\sim\mathcal N(0,I_d),
-$$
+```
 
 where $d$ is the number of assets, $\odot$ is element-wise multiplication, and
 $LL^\top$ is the configured correlation matrix. Prices evolve as
 
-$$
+```math
 P_{t,i}
 =
 P_{0,i}\exp\left(\sum_{s=1}^t r_{s,i}\right).
-$$
+```
 
 The generator is deterministic for a fixed seed, configuration, and recorded numerical
 environment. It is designed to test software and methods, not to imitate a particular security

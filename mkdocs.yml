@@ -24,6 +24,11 @@ markdown_extensions:
   - pymdownx.highlight
   - pymdownx.superfences:
       custom_fences:
+        - name: math
+          class: arithmatex
+          format: !!python/object/apply:pymdownx.arithmatex.arithmatex_fenced_format
+            kwds:
+              mode: generic
         - name: mermaid
           class: mermaid
           format: !!python/name:pymdownx.superfences.fence_code_format

@@ -21,11 +21,11 @@ For the default daily close-to-close experiment:
 
 The central return equation is
 
-$$
+```math
 1+R_t^{\mathrm{net}}
 =
 (1-C_t)\left(1+(w_t^+)^\top R_t\right).
-$$
+```
 
 Any strategy that internally shifts its signal must declare that behavior; double shifting
 would introduce an unintended extra delay.
@@ -54,12 +54,12 @@ the portfolio's gross exposure above the configured limit until a complete targe
 If post-trade weights at $t-1$ are $w_{t-1}^+$, the preceding period's asset returns change
 their relative values. The pre-trade weights entering period $t$ are
 
-$$
+```math
 w_{t,i}^-
 =
 \frac{w_{t-1,i}^+(1+R_{t-1,i})}
 {1+\sum_jw_{t-1,j}^+R_{t-1,j}}.
-$$
+```
 
 Turnover compares new targets with $w_t^-$, not stale $w_{t-1}^+$. This distinction is
 material for volatile assets and infrequent rebalancing.
@@ -69,22 +69,22 @@ material for volatile assets and infrequent rebalancing.
 Let $\Delta w_{t,i}=w_{t,i}^+-w_{t,i}^-$ denote the trade in asset $i$. The implementation
 uses one-way absolute turnover
 
-$$
+```math
 \operatorname{TO}_t=\sum_i\left|\Delta w_{t,i}\right|.
-$$
+```
 
 This is not the half-turnover convention used in some literature. With commission and
 slippage rates $b_{\mathrm{commission}}$ and $b_{\mathrm{slippage}}$ in basis points, and
 optional convex-impact coefficient $\eta\geq0$, the cost fraction is
 
-$$
+```math
 C_t
 =
 \operatorname{TO}_t
 \frac{b_{\mathrm{commission}}+b_{\mathrm{slippage}}}{10^4}
 +
 \eta\sum_i\left|\Delta w_{t,i}\right|^{3/2}.
-$$
+```
 
 The configured research pipeline uses the proportional terms; the impact parameter is an
 engine-level sensitivity input. This model should not be interpreted as a calibrated
@@ -120,16 +120,16 @@ is a descriptive diagnostic and is never applied retroactively from the first ro
 For unscaled target $w_t$ and covariance estimate $\widehat\Sigma_t$, forecast volatility
 is
 
-$$
+```math
 \widehat\sigma_{p,t}
 =
 \sqrt{A\,w_t^\top\widehat\Sigma_t w_t}.
-$$
+```
 
 For finite positive $\widehat\sigma_{p,t}$, annual target $\sigma^\star$, gross exposure
 $g_t=\lVert w_t\rVert_1$, and maximum gross exposure $L_{\max}$, the implementation uses
 
-$$
+```math
 \lambda_t
 =
 \min
@@ -137,7 +137,7 @@ $$
 \frac{\sigma^\star}{\widehat\sigma_{p,t}},
 \frac{L_{\max}}{\max(g_t,10^{-15})}
 \right)
-$$
+```
 
 and executes $\lambda_t w_t$. A non-finite or non-positive forecast leaves the already
 gross-exposure-constrained target unchanged. The covariance window excludes $R_t$, so only

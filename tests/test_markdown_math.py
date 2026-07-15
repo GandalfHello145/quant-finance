@@ -32,21 +32,21 @@ class MarkdownMathTests(unittest.TestCase):
     def test_github_math_is_accepted(self) -> None:
         text = r"""A causal value $x_t$ is observed before the decision.
 
-$$
+```math
 x_{t+1} = x_t + \varepsilon_{t+1}.
-$$
+```
 """
         self.assertEqual(check_text(Path("valid.md"), text), [])
 
     def test_balanced_tex_structures_are_accepted(self) -> None:
-        text = r"""$$
+        text = r"""```math
 \left\{
 \begin{matrix}
 1 & 2 \\
 3 & 4
 \end{matrix}
 \right\}
-$$
+```
 """
         self.assertEqual(check_text(Path("structures.md"), text), [])
 
@@ -57,9 +57,14 @@ $$
             all("unsupported Markdown math delimiter" in issue.message for issue in issues)
         )
 
-    def test_unclosed_display_block_is_rejected(self) -> None:
-        issues = check_text(Path("display.md"), "$$\nx_t = 1\n")
-        self.assertEqual([issue.message for issue in issues], ["unclosed $$ display-math block"])
+    def test_unclosed_math_fence_is_rejected(self) -> None:
+        issues = check_text(Path("display.md"), "```math\nx_t = 1\n")
+        self.assertEqual([issue.message for issue in issues], ["unclosed fenced ```math block"])
+
+    def test_multiline_dollar_display_is_rejected(self) -> None:
+        issues = check_text(Path("display.md"), "$$\nx_t = 1\n$$\n")
+        self.assertEqual(len(issues), 2)
+        self.assertTrue(all("use a fenced ```math block" in issue.message for issue in issues))
 
     def test_inline_math_must_close_on_the_same_line(self) -> None:
         issues = check_text(Path("inline.md"), "The value is $x_t.\n")
@@ -76,11 +81,11 @@ $$
             ["inline math must open and close with $ on the same line"],
         )
 
-    def test_nested_single_dollar_in_display_is_rejected(self) -> None:
-        issues = check_text(Path("nested.md"), "$$\nx $ y\n$$\n")
+    def test_nested_dollar_in_math_fence_is_rejected(self) -> None:
+        issues = check_text(Path("nested.md"), "```math\nx $ y\n```\n")
         self.assertEqual(
             [issue.message for issue in issues],
-            ["single '$' is invalid inside a $$ display block"],
+            ["do not nest $ delimiters inside a fenced ```math block"],
         )
 
     def test_code_examples_are_not_interpreted_as_math(self) -> None:
@@ -121,6 +126,8 @@ $$
         self.assertTrue(any("unclosed TeX brace" in issue.message for issue in issues))
         closing = check_text(Path("brace.md"), r"A value $x}$ is broken.")
         self.assertTrue(any("unmatched closing TeX brace" in issue.message for issue in closing))
+        fenced = check_text(Path("brace.md"), "```math\n\\frac{1}{2\n```\n")
+        self.assertTrue(any("unclosed TeX brace" in issue.message for issue in fenced))
 
     def test_unbalanced_left_right_are_rejected(self) -> None:
         left = check_text(Path("left.md"), r"A value $\left(x$ is broken.")

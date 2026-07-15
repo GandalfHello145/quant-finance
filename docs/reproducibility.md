@@ -13,14 +13,14 @@ across all processors and accelerator libraries.
 
 The run identifier is the first twelve hexadecimal characters of
 
-$$
+```math
 \operatorname{run\_id}
 =
 \operatorname{prefix}_{12}
 \!\left(
 \operatorname{SHA256}\!\left(\operatorname{canonicalJSON}(\mathcal P)\right)
 \right),
-$$
+```
 
 where the payload $\mathcal P$ contains the configuration hash, data hash, source hash, seed,
 Python version, core package versions, platform, and package-schema version. Canonical JSON

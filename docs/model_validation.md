@@ -21,16 +21,16 @@ training observations | purge p | gap g | test observations
 
 If the test block begins at position $k_0$, the nominal training positions satisfy
 
-$$
+```math
 i<k_0-g-p.
-$$
+```
 
 When exact label-end times $e_i$ are supplied and the first test sample has timestamp
 $\tau_{k_0}$, a training observation must also satisfy
 
-$$
+```math
 e_i<\tau_{k_0}.
-$$
+```
 
 The inequality is strict because a label ending at the first test decision time already uses
 that boundary observation. Expanding validation retains all eligible history; rolling

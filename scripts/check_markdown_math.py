@@ -25,8 +25,8 @@ EXCLUDED_DIRECTORIES = {
 LEGACY_DELIMITERS = {
     r"\(": "replace \\( with $",
     r"\)": "replace \\) with $",
-    r"\[": "replace \\[ with a standalone $$ line",
-    r"\]": "replace \\] with a standalone $$ line",
+    r"\[": "replace \\[ with a fenced ```math block",
+    r"\]": "replace \\] with a fenced ```math block",
 }
 
 UNSUPPORTED_ENVIRONMENTS = {
@@ -90,6 +90,7 @@ class _MathSegment:
     line: int
     text: str
     in_table: bool = False
+    is_block: bool = False
 
 
 @dataclass(frozen=True)
@@ -97,6 +98,7 @@ class _Fence:
     character: str
     length: int
     line: int
+    is_math: bool
 
 
 def _is_escaped(text: str, index: int) -> bool:
@@ -119,7 +121,7 @@ def _opening_fence(line: str, line_number: int) -> _Fence | None:
     # CommonMark forbids a backtick in the info string of a backtick fence.
     if marker[0] == "`" and "`" in info:
         return None
-    return _Fence(marker[0], len(marker), line_number)
+    return _Fence(marker[0], len(marker), line_number, info.strip() == "math")
 
 
 def _is_closing_fence(line: str, fence: _Fence) -> bool:
@@ -350,6 +352,33 @@ def _validate_tex(path: Path, segment: _MathSegment) -> list[MathIssue]:
     return issues
 
 
+def _validate_math_fence(path: Path, segment: _MathSegment) -> list[MathIssue]:
+    """Validate one GitHub ``math`` fence without nested Markdown delimiters."""
+
+    issues: list[MathIssue] = []
+    dollars = _unescaped_positions(segment.text, "$")
+    if dollars:
+        issues.append(
+            MathIssue(
+                path,
+                _line_at(segment, dollars[0]),
+                "do not nest $ delimiters inside a fenced ```math block",
+            )
+        )
+    for delimiter, replacement in LEGACY_DELIMITERS.items():
+        offset = segment.text.find(delimiter)
+        if offset >= 0:
+            issues.append(
+                MathIssue(
+                    path,
+                    _line_at(segment, offset),
+                    f"do not nest Markdown delimiter {delimiter!r} inside ```math; {replacement}",
+                )
+            )
+    issues.extend(_validate_tex(path, segment))
+    return issues
+
+
 def check_text(path: Path, text: str) -> list[MathIssue]:
     """Return all GitHub-compatible math issues in one Markdown document."""
 
@@ -358,19 +387,30 @@ def check_text(path: Path, text: str) -> list[MathIssue]:
     lines = text.splitlines()
     table_lines = _table_line_numbers(lines)
     fence: _Fence | None = None
-    display_open = False
-    display_start = 0
-    display_content: list[str] = []
+    fence_content: list[str] = []
 
     for line_number, raw_line in enumerate(lines, start=1):
         if fence is not None:
             if _is_closing_fence(raw_line, fence):
+                if fence.is_math:
+                    segments.append(
+                        _MathSegment(
+                            fence.line + 1,
+                            "\n".join(fence_content),
+                            is_block=True,
+                        )
+                    )
+                    fence_content.clear()
                 fence = None
+            elif fence.is_math:
+                fence_content.append(raw_line)
             continue
 
         opening = _opening_fence(raw_line, line_number)
         if opening is not None:
             fence = opening
+            if opening.is_math:
+                fence_content.clear()
             continue
 
         line, unclosed_code = _without_inline_code(raw_line)
@@ -383,23 +423,15 @@ def check_text(path: Path, text: str) -> list[MathIssue]:
                 )
             )
 
-        stripped = line.strip()
         display_pairs = _display_pair_positions(line)
-        standalone_display = stripped == "$$" and len(display_pairs) == 1
-
-        if standalone_display:
-            if display_open:
-                segments.append(_MathSegment(display_start + 1, "\n".join(display_content)))
-                display_content.clear()
-                display_open = False
-            else:
-                display_open = True
-                display_start = line_number
-            continue
-
         if display_pairs:
             issues.append(
-                MathIssue(path, line_number, "put each display-math delimiter on its own $$ line")
+                MathIssue(
+                    path,
+                    line_number,
+                    "use a fenced ```math block for displayed mathematics; multiline $$ blocks "
+                    "can be misparsed by GitHub",
+                )
             )
             continue
 
@@ -414,14 +446,6 @@ def check_text(path: Path, text: str) -> list[MathIssue]:
                 )
 
         single_dollars = _single_dollar_positions(line)
-        if display_open:
-            if single_dollars:
-                issues.append(
-                    MathIssue(path, line_number, "single '$' is invalid inside a $$ display block")
-                )
-            display_content.append(line)
-            continue
-
         if len(single_dollars) % 2:
             issues.append(
                 MathIssue(
@@ -442,12 +466,15 @@ def check_text(path: Path, text: str) -> list[MathIssue]:
             )
 
     if fence is not None:
-        issues.append(MathIssue(path, fence.line, "unclosed fenced code block"))
-    if display_open:
-        issues.append(MathIssue(path, display_start, "unclosed $$ display-math block"))
+        message = "unclosed fenced ```math block" if fence.is_math else "unclosed fenced code block"
+        issues.append(MathIssue(path, fence.line, message))
 
     for segment in segments:
-        issues.extend(_validate_tex(path, segment))
+        issues.extend(
+            _validate_math_fence(path, segment)
+            if segment.is_block
+            else _validate_tex(path, segment)
+        )
     return issues
 
 
@@ -575,7 +602,7 @@ def check_document(path: Path) -> list[MathIssue]:
 
 def main() -> None:
     parser = argparse.ArgumentParser(
-        description="Check Markdown mathematics against GitHub-compatible conventions."
+        description="Check Markdown mathematics against the repository's GitHub/MkDocs conventions."
     )
     parser.add_argument("paths", nargs="*", type=Path, default=[Path(".")])
     args = parser.parse_args()

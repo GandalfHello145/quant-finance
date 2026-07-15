@@ -109,21 +109,21 @@ $w_t^+-w_t^-$. With the default one-period lag, a target decided at $t-1$ can fi
 $w_t^+$. The gross portfolio return is $G_t=(w_t^+)^\top R_t$, and the exact net-return
 convention is
 
-$$
+```math
 1+R_t^{\mathrm{net}}
 =
 (1-C_t)(1+G_t).
-$$
+```
 
 Thus transaction costs, slippage, and their interaction with the period return are accounted
 for explicitly rather than subtracted as an after-the-fact approximation. After the return,
 the holdings drift into the next row's pre-trade weights:
 
-$$
+```math
 w_{t+1,i}^-
 =
 \frac{w_{t,i}^+(1+R_{t,i})}{1+G_t}.
-$$
+```
 
 ## Mathematical foundations
 
@@ -132,7 +132,7 @@ $$
 For adjusted price $P_{t,i}>0$, the package distinguishes simple return $R_{t,i}$ from log
 return $r_{t,i}$:
 
-$$
+```math
 R_{t,i}
 =
 \frac{P_{t,i}}{P_{t-1,i}}-1,
@@ -140,13 +140,13 @@ R_{t,i}
 r_{t,i}
 =
 \log P_{t,i}-\log P_{t-1,i}.
-$$
+```
 
 The distinction is maintained throughout the code: simple returns drive portfolio wealth,
 whereas log returns are additive across time and are useful for statistical modelling. The
 Gaussian GARCH(1,1) recursion is
 
-$$
+```math
 \sigma_t^2
 =
 \omega+\alpha\varepsilon_{t-1}^2+\beta\sigma_{t-1}^2,
@@ -156,7 +156,7 @@ $$
 \alpha,\beta\geq0,
 \quad
 \alpha+\beta<1.
-$$
+```
 
 With IID standardized innovations $z_t=\varepsilon_t/\sigma_t\sim\mathcal{N}(0,1)$, the final
 inequality gives a finite unconditional second moment in the fitted model.
@@ -165,14 +165,14 @@ inequality gives a finite unconditional second moment in the fitted model.
 
 Portfolio loss follows the positive-loss convention
 
-$$
+```math
 L_t=-w^\top R_t.
-$$
+```
 
 For loss distribution function $F_L(\ell)=\Pr(L\leq\ell)$ and confidence level
 $q\in(0,1)$, value at risk and expected shortfall are defined by
 
-$$
+```math
 \operatorname{VaR}_q(L)
 =
 \inf\{\ell:F_L(\ell)\geq q\},
@@ -180,12 +180,12 @@ $$
 \operatorname{ES}_q(L)
 =
 \frac{1}{1-q}\int_q^1\operatorname{VaR}_u(L)\,du.
-$$
+```
 
 The historical estimator handles finite-sample tail mass explicitly. Under a Gaussian loss
 model with mean $\mu_L$ and standard deviation $\sigma_L$, the closed forms are
 
-$$
+```math
 \operatorname{VaR}_q(L)
 =
 \mu_L+\sigma_L\Phi^{-1}(q),
@@ -193,7 +193,7 @@ $$
 \operatorname{ES}_q(L)
 =
 \mu_L+\sigma_L\frac{\phi(\Phi^{-1}(q))}{1-q}.
-$$
+```
 
 Here $\Phi$ and $\phi$ are the standard-normal distribution and density functions. Gaussian
 and historical estimates are reported alongside alternative tail and stress diagnostics;
@@ -204,7 +204,7 @@ none is treated as a complete description of risk.
 For covariance matrix $\Sigma$, portfolio variance, volatility, and Euler component risk
 contributions are
 
-$$
+```math
 \sigma_p^2=w^\top\Sigma w,
 \qquad
 \sigma_p=\sqrt{w^\top\Sigma w},
@@ -214,11 +214,11 @@ $$
 w_i\frac{(\Sigma w)_i}{\sigma_p},
 \qquad
 \sum_i\operatorname{RC}_i=\sigma_p.
-$$
+```
 
 The mean–variance portfolio solves the constrained, fully invested problem
 
-$$
+```math
 \min_w
 \left\{
 \frac{\gamma}{2}w^\top\Sigma w-\mu^\top w
@@ -227,7 +227,7 @@ $$
 \mathbf{1}^\top w=1,
 \qquad
 \gamma>0,
-$$
+```
 
 with long-only or user-specified bounds. For a nondegenerate portfolio with $\sigma_p>0$,
 risk parity seeks prescribed risk-budget shares $b_i>0$ satisfying
