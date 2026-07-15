@@ -1,8 +1,8 @@
 site_name: Quant Finance Lab
 site_description: Reproducible quantitative-finance research, risk, ML, and backtesting
-site_url: https://gandalfhello145.github.io/quant-finance-lab/
-repo_url: https://github.com/GandalfHello145/quant-finance-lab
-repo_name: GandalfHello145/quant-finance-lab
+site_url: https://gandalfhello145.github.io/quant-finance/
+repo_url: https://github.com/GandalfHello145/quant-finance
+repo_name: GandalfHello145/quant-finance
 
 theme:
   name: material

@@ -1,7 +1,7 @@
 # Quant Finance Lab
 
-[![CI](https://github.com/GandalfHello145/quant-finance-lab/actions/workflows/ci.yml/badge.svg)](https://github.com/GandalfHello145/quant-finance-lab/actions/workflows/ci.yml)
-[![CodeQL](https://github.com/GandalfHello145/quant-finance-lab/actions/workflows/codeql.yml/badge.svg)](https://github.com/GandalfHello145/quant-finance-lab/actions/workflows/codeql.yml)
+[![CI](https://github.com/GandalfHello145/quant-finance/actions/workflows/ci.yml/badge.svg)](https://github.com/GandalfHello145/quant-finance/actions/workflows/ci.yml)
+[![CodeQL](https://github.com/GandalfHello145/quant-finance/actions/workflows/codeql.yml/badge.svg)](https://github.com/GandalfHello145/quant-finance/actions/workflows/codeql.yml)
 [![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-3776AB.svg)](https://www.python.org/)
 [![C++20](https://img.shields.io/badge/C%2B%2B-20-00599C.svg)](cpp/)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
@@ -45,8 +45,8 @@ tables, figures, metrics, and a research-style report.
 The default run requires no market-data API and makes no network request.
 
 ```bash
-git clone https://github.com/GandalfHello145/quant-finance-lab.git
-cd quant-finance-lab
+git clone https://github.com/GandalfHello145/quant-finance.git
+cd quant-finance
 python -m venv .venv
 source .venv/bin/activate            # Windows: .venv\\Scripts\\activate
 python -m pip install -e .

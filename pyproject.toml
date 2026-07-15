@@ -67,10 +67,10 @@ all = [
 ]
 
 [project.urls]
-Homepage = "https://github.com/GandalfHello145/quant-finance-lab"
-Documentation = "https://github.com/GandalfHello145/quant-finance-lab/tree/main/docs"
-Issues = "https://github.com/GandalfHello145/quant-finance-lab/issues"
-Source = "https://github.com/GandalfHello145/quant-finance-lab"
+Homepage = "https://github.com/GandalfHello145/quant-finance"
+Documentation = "https://github.com/GandalfHello145/quant-finance/tree/main/docs"
+Issues = "https://github.com/GandalfHello145/quant-finance/issues"
+Source = "https://github.com/GandalfHello145/quant-finance"
 
 [project.scripts]
 qflab = "qf_lab.cli:main"
