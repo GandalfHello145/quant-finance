@@ -14,20 +14,18 @@ across all processors and accelerator libraries.
 The run identifier is the first twelve hexadecimal characters of
 
 $$
-\operatorname{SHA256}
-\left(
-H_{\mathrm{config}},
-H_{\mathrm{data}},
-H_{\mathrm{source}},
-\mathrm{seed},
-\mathrm{Python\ version},
-\mathrm{core\ package\ versions},
-\mathrm{platform}
-\right).
+\operatorname{run\_id}
+=
+\operatorname{prefix}_{12}
+\!\left(
+\operatorname{SHA256}\!\left(\operatorname{canonicalJSON}(\mathcal P)\right)
+\right),
 $$
 
-Canonical JSON uses sorted keys and fixed separators. Consequently, dictionary key order does
-not change the hash.
+where the payload $\mathcal P$ contains the configuration hash, data hash, source hash, seed,
+Python version, core package versions, platform, and package-schema version. Canonical JSON
+uses sorted keys and fixed separators. Consequently, dictionary key order does not change the
+hash.
 
 ## Manifest
 

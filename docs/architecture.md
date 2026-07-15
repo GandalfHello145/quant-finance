@@ -82,6 +82,10 @@ position earns return at t+1
 This convention is centralized in the backtesting engine. Strategy implementations return
 desired targets, not already-shifted realized holdings.
 
+The symbols used for targets, pre-trade weights, and post-trade weights are defined in the
+[notation guide](math_notation.md). The exact event order and accounting identities are given
+in [Backtesting methodology](backtesting.md).
+
 ## Error policy
 
 Expected failures at orchestration and data boundaries use the project exception hierarchy:

@@ -13,20 +13,28 @@ A model can pass the first layer and fail the other two.
 
 ## Chronological walk-forward folds
 
-Given ordered timestamps \(1,\ldots,n\), a fold contains:
+Given ordered sample positions $0,\ldots,n-1$, a fold contains:
 
 ```text
-training observations | purge/gap | test observations
+training observations | purge p | gap g | test observations
 ```
 
-For test start \(t_0\), a training sample with label-end time \(e_i\) is eligible only if
+If the test block begins at position $k_0$, the nominal training positions satisfy
 
 $$
-e_i<t_0-\delta,
+i<k_0-g-p.
 $$
 
-where \(\delta\) is the embargo or gap. Expanding validation retains all eligible history;
-rolling validation retains only a fixed trailing window.
+When exact label-end times $e_i$ are supplied and the first test sample has timestamp
+$\tau_{k_0}$, a training observation must also satisfy
+
+$$
+e_i<\tau_{k_0}.
+$$
+
+The inequality is strict because a label ending at the first test decision time already uses
+that boundary observation. Expanding validation retains all eligible history; rolling
+validation retains only a fixed trailing window. Test blocks do not overlap.
 
 ## Fold-local preprocessing
 
@@ -44,9 +52,10 @@ may be estimated from outer-test data.
 
 ## Baselines
 
-Regression experiments include a constant historical-mean or zero-return forecast and a
-regularized linear model. Classification experiments include class-prior and logistic
-baselines.
+The default regression configuration includes a constant historical-mean or zero-return
+forecast and a regularized linear model. The default classification configuration includes
+class-prior and logistic baselines. Custom `model.models` lists may omit them, so reports from
+custom runs must state their selected comparison set.
 
 A neural network is not considered useful because it improves training loss. It must be
 compared out of sample against naive and linear models under the same folds.
@@ -81,8 +90,8 @@ untouched evaluation period.
 
 ### Prefix invariance
 
-Build features from a prefix ending at \(T\), append arbitrary future observations, recompute,
-and verify that all rows through \(T\) are unchanged.
+Build features from a prefix ending at $T$, append arbitrary future observations, recompute,
+and verify that all rows through $T$ are unchanged.
 
 ### Future-shock test
 

@@ -10,20 +10,21 @@ at the recorded adjusted close.
 
 For the default daily close-to-close experiment:
 
-1. returns for period \(t\) are realized by holdings selected earlier;
-2. data stamped \(t\) become available;
-3. the strategy computes a target after observing that data;
-4. the target is delayed by `signal_lag >= 1`;
-5. the portfolio trades toward the executable target;
-6. turnover costs are deducted; and
-7. the post-trade target is carried into the next period.
+1. the portfolio enters period $t$ with weights $w_t^-$ carried from the preceding period;
+2. a sufficiently lagged target becomes executable as post-trade weights $w_t^+$;
+3. turnover costs $C_t$ are charged to pre-return equity;
+4. asset return vector $R_t$ is realized and the portfolio earns
+   $G_t=(w_t^+)^\top R_t$ before costs;
+5. the weights drift with those returns into $w_{t+1}^-$; and
+6. data stamped $t$ may be used to form a new research target, which can first execute after
+   `signal_lag >= 1` periods.
 
 The central return equation is
 
 $$
-1+R_t^{\mathrm{strategy}}
+1+R_t^{\mathrm{net}}
 =
-(1-C_t)\left(1+w_{t-1}^{\mathsf T}R_t\right).
+(1-C_t)\left(1+(w_t^+)^\top R_t\right).
 $$
 
 Any strategy that internally shifts its signal must declare that behavior; double shifting
@@ -35,47 +36,69 @@ Targets are cleaned before execution:
 
 - an all-missing row means hold the drifted portfolio without rebalancing;
 - a partially missing row is rejected rather than guessed;
-- gross exposure is limited;
+- each complete target is constrained to the configured gross-exposure limit before execution;
 - optionally, ex ante volatility is scaled to a target; and
 - an all-zero target remains cash rather than being normalized.
 
 The engine records drifted pre-trade weights, executable positions, end-of-period weights,
-turnover, costs, gross return, net return, and equity separately. The unlagged research targets
-are saved by the end-to-end pipeline as separate CSV artifacts.
+turnover, costs, gross return, net return, and equity separately. The end-to-end pipeline saves
+the unlagged strategic targets and, when available, model-strategy targets as separate CSV
+artifacts. Other benchmark target paths are not persisted as standalone target files.
+
+The gross-exposure constraint is an execution-time target constraint, not a pathwise guarantee.
+An all-missing hold row bypasses target cleaning, and subsequent relative asset returns can drift
+the portfolio's gross exposure above the configured limit until a complete target executes.
 
 ## Drift-aware turnover
 
-If post-trade weights at \(t-1\) are \(w_{t-1}^+\), returns change their relative values. The
-pre-trade weights at \(t\) are
+If post-trade weights at $t-1$ are $w_{t-1}^+$, the preceding period's asset returns change
+their relative values. The pre-trade weights entering period $t$ are
 
 $$
-w_{i,t}^-
+w_{t,i}^-
 =
-\frac{w_{i,t-1}^+(1+R_{i,t})}
-{1+\sum_jw_{j,t-1}^+R_{j,t}}.
+\frac{w_{t-1,i}^+(1+R_{t-1,i})}
+{1+\sum_jw_{t-1,j}^+R_{t-1,j}}.
 $$
 
-Turnover compares new targets with \(w_t^-\), not stale \(w_{t-1}^+\). This distinction is
+Turnover compares new targets with $w_t^-$, not stale $w_{t-1}^+$. This distinction is
 material for volatile assets and infrequent rebalancing.
 
 ## Costs
 
-The default proportional model uses commission and slippage:
+Let $\Delta w_{t,i}=w_{t,i}^+-w_{t,i}^-$ denote the trade in asset $i$. The implementation
+uses one-way absolute turnover
+
+$$
+\operatorname{TO}_t=\sum_i\left|\Delta w_{t,i}\right|.
+$$
+
+This is not the half-turnover convention used in some literature. With commission and
+slippage rates $b_{\mathrm{commission}}$ and $b_{\mathrm{slippage}}$ in basis points, and
+optional convex-impact coefficient $\eta\geq0$, the cost fraction is
 
 $$
 C_t
 =
 \operatorname{TO}_t
-\frac{b_{\mathrm{commission}}+b_{\mathrm{slippage}}}{10^4}.
+\frac{b_{\mathrm{commission}}+b_{\mathrm{slippage}}}{10^4}
++
+\eta\sum_i\left|\Delta w_{t,i}\right|^{3/2}.
 $$
 
-The rates are inputs in basis points. The same model should not be interpreted as a calibrated
+The configured research pipeline uses the proportional terms; the impact parameter is an
+engine-level sensitivity input. This model should not be interpreted as a calibrated
 market-impact estimate. It does not model bid/ask asymmetry, order type, intraday volatility,
 queue position, partial fills, taxes, borrow fees, funding, or capacity.
 
-Costs are charged on pre-return equity. If gross return is \(G_t\), the exact convention is
-\(1+R_t^{net}=(1-C_t)(1+G_t)\). The fee is treated as funded proportionally across holdings,
-so it does not change their relative end-of-period weights.
+Costs are charged on pre-return equity. If gross return is $G_t$, the exact convention is
+$1+R_t^{\mathrm{net}}=(1-C_t)(1+G_t)$. The fee is treated as funded proportionally
+across holdings, so it does not change their relative end-of-period weights.
+
+Here $C_t$ is a dimensionless cost fraction. If $E_t^-$ is equity immediately before the
+trade, the `BacktestResult.costs` table records the currency amount $K_t=E_t^-C_t$ by
+component, and `summary()["total_cost"]` is $\sum_t K_t$ in the same currency units as
+`initial_capital`. It is therefore not a return statistic.
 
 Sensitivity runs at several cost assumptions are more informative than reporting a single
 optimistic number.
@@ -83,8 +106,9 @@ optimistic number.
 ## Rebalancing
 
 Strategies may emit daily targets while a rebalancing mask permits execution only every
-\(k\) periods. Between rebalances, weights drift with returns. The research report states the
-frequency and whether forecasts were refreshed more often than execution.
+$k$ periods. Between rebalances, weights drift with returns. Rebalance and forecast-refresh
+frequencies must be read from the configuration used for the run; they are not currently
+duplicated in the generated report summary.
 
 The strategic allocation backtest waits for `portfolio.minimum_history`, estimates weights
 from the expanding return prefix available at that decision timestamp, and repeats the
@@ -93,30 +117,33 @@ is a descriptive diagnostic and is never applied retroactively from the first ro
 
 ## Volatility targeting
 
-For unscaled target \(w_t\) and covariance estimate \(\widehat\Sigma_t\), forecast volatility
+For unscaled target $w_t$ and covariance estimate $\widehat\Sigma_t$, forecast volatility
 is
 
 $$
 \widehat\sigma_{p,t}
 =
-\sqrt{A\,w_t^{\mathsf T}\widehat\Sigma_tw_t}.
+\sqrt{A\,w_t^\top\widehat\Sigma_t w_t}.
 $$
 
-With annual target \(\sigma^\star\), scale factor
+For finite positive $\widehat\sigma_{p,t}$, annual target $\sigma^\star$, gross exposure
+$g_t=\lVert w_t\rVert_1$, and maximum gross exposure $L_{\max}$, the implementation uses
 
 $$
 \lambda_t
 =
 \min
 \left(
-\lambda_{\max},
-\frac{\sigma^\star}
-{\widehat\sigma_{p,t}+\varepsilon}
+\frac{\sigma^\star}{\widehat\sigma_{p,t}},
+\frac{L_{\max}}{\max(g_t,10^{-15})}
 \right)
 $$
 
-is applied using only trailing information. The leverage cap remains binding in low-volatility
-periods.
+and executes $\lambda_t w_t$. A non-finite or non-positive forecast leaves the already
+gross-exposure-constrained target unchanged. The covariance window excludes $R_t$, so only
+trailing information enters the scale. On complete target rows, the scale prevents the newly
+executed target from exceeding $L_{\max}$ in low-volatility periods. Subsequent drift and
+all-missing hold rows remain subject to the pathwise limitation described above.
 
 ## Benchmarks
 
@@ -135,7 +162,7 @@ Comparisons use the same date range and cost convention.
 
 The following invalidate or materially weaken an experiment:
 
-- using time-\(t\) close information and filling at the same close;
+- using time-$t$ close information and filling at the same close;
 - randomly shuffling time-series observations;
 - fitting a scaler on the complete dataset;
 - tuning hyperparameters on the final reported period;
@@ -144,11 +171,15 @@ The following invalidate or materially weaken an experiment:
 - removing delisted assets without a terminal-value policy;
 - applying transaction costs only after strategy selection;
 - reporting the best of many trials without disclosing the selection process; and
-- transforming an \(h\)-period label directly into daily P&L.
+- transforming an $h$-period label directly into daily P&L.
 
 Accordingly, the core pipeline creates an economic model strategy only when
 `features.forecast_horizon: 1`. Multi-period forecasts retain their chronological statistical
 evaluation but are not converted into one-period returns.
+
+See [Mathematical notation](math_notation.md) for symbol definitions and unit conventions, and
+[Mathematical methods](mathematical_methods.md#10-backtest-accounting) for the full accounting
+derivation.
 
 ## Interpretation
 

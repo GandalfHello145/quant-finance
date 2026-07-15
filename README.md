@@ -98,40 +98,79 @@ flowchart TD
     H --> I["Metrics and report"]
 ```
 
-The main invariant is that a decision at time \(t\) can use only information available by
-\(t\). If \(w_t\) is a target generated after observing time \(t\), the default engine
-applies it no earlier than \(t+1\). Net strategy return is therefore
+The central invariant is that a decision at time $t$ may use only information available by
+$t$. If $w_t$ is a target generated after observing time $t$, the default engine applies it
+no earlier than $t+1$.
+
+The engine uses an explicit row-$t$ accounting convention. Let $R_t$ be the vector of simple
+asset returns, $w_t^-$ the drifted weights immediately before trading, $w_t^+$ the executed
+weights that earn $R_t$, and $C_t$ the proportional cost charged on the trade
+$w_t^+-w_t^-$. With the default one-period lag, a target decided at $t-1$ can first enter
+$w_t^+$. The gross portfolio return is $G_t=(w_t^+)^\top R_t$, and the exact net-return
+convention is
 
 $$
-1+r^{\mathrm{net}}_t
+1+R_t^{\mathrm{net}}
 =
-(1-c_t)\left(1+w_{t-1}^{\mathsf T}r_t\right),
+(1-C_t)(1+G_t).
 $$
 
-where \(c_t\) includes transaction cost and slippage charged on realised turnover before the
-period return is earned.
-
-## Mathematical scope
-
-For adjusted price \(P_{i,t}>0\), the package distinguishes simple and logarithmic returns:
+Thus transaction costs, slippage, and their interaction with the period return are accounted
+for explicitly rather than subtracted as an after-the-fact approximation. After the return,
+the holdings drift into the next row's pre-trade weights:
 
 $$
-R_{i,t}
+w_{t+1,i}^-
 =
-\frac{P_{i,t}}{P_{i,t-1}}-1,
+\frac{w_{t,i}^+(1+R_{t,i})}{1+G_t}.
+$$
+
+## Mathematical foundations
+
+### Returns and volatility
+
+For adjusted price $P_{t,i}>0$, the package distinguishes simple return $R_{t,i}$ from log
+return $r_{t,i}$:
+
+$$
+R_{t,i}
+=
+\frac{P_{t,i}}{P_{t-1,i}}-1,
 \qquad
-r_{i,t}
+r_{t,i}
 =
-\log P_{i,t}-\log P_{i,t-1}.
+\log P_{t,i}-\log P_{t-1,i}.
 $$
 
-Portfolio loss follows the risk-management convention
+The distinction is maintained throughout the code: simple returns drive portfolio wealth,
+whereas log returns are additive across time and are useful for statistical modelling. The
+Gaussian GARCH(1,1) recursion is
 
 $$
-L_t=-w^{\mathsf T}R_t.
+\sigma_t^2
+=
+\omega+\alpha\varepsilon_{t-1}^2+\beta\sigma_{t-1}^2,
+\qquad
+\omega>0,
+\quad
+\alpha,\beta\geq0,
+\quad
+\alpha+\beta<1.
 $$
 
-At confidence \(q\), value at risk and expected shortfall are
+With IID standardized innovations $z_t=\varepsilon_t/\sigma_t\sim\mathcal{N}(0,1)$, the final
+inequality gives a finite unconditional second moment in the fitted model.
+
+### Tail risk
+
+Portfolio loss follows the positive-loss convention
+
+$$
+L_t=-w^\top R_t.
+$$
+
+For loss distribution function $F_L(\ell)=\Pr(L\leq\ell)$ and confidence level
+$q\in(0,1)$, value at risk and expected shortfall are defined by
 
 $$
 \operatorname{VaR}_q(L)
@@ -143,22 +182,32 @@ $$
 \frac{1}{1-q}\int_q^1\operatorname{VaR}_u(L)\,du.
 $$
 
-The historical estimator handles finite-sample tail mass, while the Gaussian method uses
+The historical estimator handles finite-sample tail mass explicitly. Under a Gaussian loss
+model with mean $\mu_L$ and standard deviation $\sigma_L$, the closed forms are
 
 $$
-\operatorname{VaR}_q
+\operatorname{VaR}_q(L)
 =
 \mu_L+\sigma_L\Phi^{-1}(q),
 \qquad
-\operatorname{ES}_q
+\operatorname{ES}_q(L)
 =
 \mu_L+\sigma_L\frac{\phi(\Phi^{-1}(q))}{1-q}.
 $$
 
-Portfolio variance and component risk contributions are
+Here $\Phi$ and $\phi$ are the standard-normal distribution and density functions. Gaussian
+and historical estimates are reported alongside alternative tail and stress diagnostics;
+none is treated as a complete description of risk.
+
+### Portfolio risk and optimisation
+
+For covariance matrix $\Sigma$, portfolio variance, volatility, and Euler component risk
+contributions are
 
 $$
-\sigma_p^2=w^{\mathsf T}\Sigma w,
+\sigma_p^2=w^\top\Sigma w,
+\qquad
+\sigma_p=\sqrt{w^\top\Sigma w},
 \qquad
 \operatorname{RC}_i
 =
@@ -166,6 +215,24 @@ w_i\frac{(\Sigma w)_i}{\sigma_p},
 \qquad
 \sum_i\operatorname{RC}_i=\sigma_p.
 $$
+
+The mean–variance portfolio solves the constrained, fully invested problem
+
+$$
+\min_w
+\left\{
+\frac{\gamma}{2}w^\top\Sigma w-\mu^\top w
+\right\},
+\qquad
+\mathbf{1}^\top w=1,
+\qquad
+\gamma>0,
+$$
+
+with long-only or user-specified bounds. For a nondegenerate portfolio with $\sigma_p>0$,
+risk parity seeks prescribed risk-budget shares $b_i>0$ satisfying
+$\operatorname{RC}_i/\sigma_p=b_i$ and $\sum_i b_i=1$. Singular covariance inputs can make
+those ratios undefined and require explicit diagnostic review.
 
 The methods and their assumptions are developed in
 [Mathematical methods](docs/mathematical_methods.md).
@@ -182,9 +249,10 @@ walk-forward evaluator:
 5. creates predictions only for untouched out-of-sample timestamps; and
 6. passes those predictions through an independently lagged execution layer.
 
-Every advanced estimator is compared against a naive baseline. Statistical prediction
-metrics are reported separately from economic backtest metrics; training loss is never
-treated as evidence of profitability.
+The default model configurations include a naive baseline alongside the advanced estimators.
+Statistical prediction metrics are reported separately from economic backtest metrics;
+training loss is never treated as evidence of profitability. Custom configurations may select
+a different model set, so comparative claims must state the configured baselines explicitly.
 
 The economic model strategy is fixed by `model.backtest_model` before comparison scores are
 read; the pipeline never backtests a winner chosen on those same folds. Forecast horizons
@@ -287,6 +355,7 @@ pytest --cov=qf_lab --cov-report=term-missing
 ruff check src tests examples scripts
 ruff format --check src tests examples scripts
 mypy src/qf_lab
+python scripts/check_markdown_math.py
 ```
 
 The core suite can also run with the standard library test runner:
@@ -353,6 +422,7 @@ any output.
 
 - [Architecture](docs/architecture.md)
 - [Data contract](docs/data_contract.md)
+- [Mathematical notation](docs/math_notation.md)
 - [Mathematical methods](docs/mathematical_methods.md)
 - [Backtesting methodology](docs/backtesting.md)
 - [Model validation](docs/model_validation.md)
@@ -362,7 +432,8 @@ any output.
 ## Roadmap
 
 - Probabilistic forecasts with calibrated prediction intervals.
-- Student-\(t\) and filtered historical simulation.
+- Configurable Student-$t$ Monte Carlo in the research pipeline and filtered historical
+  simulation.
 - Point-in-time fundamentals with explicit release timestamps.
 - Multi-period portfolio optimisation and turnover constraints.
 - Bootstrap uncertainty intervals and multiple-testing corrections.

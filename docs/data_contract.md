@@ -2,13 +2,13 @@
 
 ## Core invariant
 
-Let \(P=(P_{t,i})\) denote the price matrix. Before any analysis:
+Let $P=(P_{t,i})$ denote the price matrix. Before any analysis:
 
 $$
 P_{t,i}\in(0,\infty)
 $$
 
-for every retained timestamp \(t\) and asset \(i\). The index must be chronological and
+for every retained timestamp $t$ and asset $i$. The index must be chronological and
 unique; columns must be unique. A missing value is a data-quality event, not the number zero.
 
 ## Validation
@@ -17,7 +17,7 @@ The validator checks:
 
 1. input type is `pandas.DataFrame`;
 2. the index can be represented as dates and contains no duplicates;
-3. the frame is nonempty and has at least two observations;
+3. the frame is nonempty and has at least one observation;
 4. asset names are unique strings;
 5. all retained values are numeric and finite; and
 6. all prices are strictly positive.
@@ -33,9 +33,17 @@ leading missing observations.
 
 ## Return gaps
 
-If an internal price is missing and the row is not removed, a return must not bridge the gap.
-Given values \(P_{t-1}\), missing \(P_t\), and \(P_{t+1}\), the system must not interpret
-\(P_{t+1}/P_{t-1}-1\) as a one-period return.
+Missing-price treatment changes the economic meaning of the next return and must be recorded.
+The `raise` policy rejects an internal gap. The `drop` policy removes an incomplete timestamp,
+so the next return spans consecutive *retained* observations and may cover more than one
+calendar period. With configured `forward_fill`, a bounded gap is filled with the previous
+price: this creates a zero return on the filled row and assigns the entire subsequent price
+move to the next row. For example, values $P_{t-1}$, a missing $P_t$, and $P_{t+1}$ produce a
+zero filled return at $t$ and $P_{t+1}/P_{t-1}-1$ at $t+1$.
+
+The cleaned price frame does not retain a missingness mask. Analyses that need elapsed-time or
+stale-price adjustment must preserve that information upstream and implement an explicit
+calendar-aware return policy.
 
 ## Dates and calendars
 
@@ -43,7 +51,7 @@ The synthetic source uses business-day timestamps. A provider source retains pro
 after sorting and de-duplication. The core code does not infer an exchange calendar, because
 different assets may have different holidays and session definitions.
 
-Annualisation is always an explicit input, normally \(A=252\) for daily equity data. It is
+Annualisation is always an explicit input, normally $A=252$ for daily equity data. It is
 not inferred from row count.
 
 ## Adjustments and corporate actions
@@ -64,20 +72,34 @@ when interpreting results.
 ## Synthetic data
 
 The offline generator creates correlated log returns with a persistent hidden volatility
-regime. Conditional on regime \(S_t\),
+regime. Its transition matrix $\Pi$ satisfies
+
+$$
+\Pr(S_t=j\mid S_{t-1}=i)=\Pi_{ij},
+\qquad
+\Pi_{ij}\geq0,
+\qquad
+\sum_j\Pi_{ij}=1.
+$$
+
+Let $A$ be the number of periods per year and $\Delta t=1/A$. Conditional on regime $S_t$,
+the annual drift vector is $\mu_{S_t}$, the annual volatility vector is $\sigma_{S_t}$, and
+$D_{S_t}=\operatorname{diag}(\sigma_{S_t})$. The simulated log-return vector is
 
 $$
 r_t
 =
-\mu_{S_t}
+\left(
+\mu_{S_t}-\frac{1}{2}\sigma_{S_t}\odot\sigma_{S_t}
+\right)\Delta t
 +
-D_{S_t}Lz_t,
+D_{S_t}Lz_t\sqrt{\Delta t},
 \qquad
-z_t\sim N(0,I),
+z_t\sim\mathcal N(0,I_d),
 $$
 
-where \(LL^{\mathsf T}\) is a correlation matrix and \(D_{S_t}\) is a diagonal volatility
-matrix. Prices evolve as
+where $d$ is the number of assets, $\odot$ is element-wise multiplication, and
+$LL^\top$ is the configured correlation matrix. Prices evolve as
 
 $$
 P_{t,i}
@@ -85,9 +107,9 @@ P_{t,i}
 P_{0,i}\exp\left(\sum_{s=1}^t r_{s,i}\right).
 $$
 
-The generator is deterministic for a fixed seed and configuration. It is designed to test
-software and methods, not to imitate a particular security or produce evidence of a viable
-strategy.
+The generator is deterministic for a fixed seed, configuration, and recorded numerical
+environment. It is designed to test software and methods, not to imitate a particular security
+or produce evidence of a viable strategy.
 
 ## Online-provider caveats
 
@@ -100,3 +122,6 @@ return partial histories. The optional provider adapter therefore:
 - does not silently substitute another field or source.
 
 Provider terms and data licenses remain the responsibility of the user.
+
+The [notation guide](math_notation.md) defines the distinction between log returns $r_t$ and
+simple returns $R_t$, together with the annualisation and unit conventions used downstream.

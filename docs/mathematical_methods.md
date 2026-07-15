@@ -1,11 +1,21 @@
 # Mathematical methods
 
-This document fixes the conventions used by the implementation. A numerical result is not
-well-defined until its units, time convention, sign convention, and estimator are specified.
+This document fixes the mathematical conventions used by the implementation. A numerical
+result is not well-defined until its units, sampling frequency, information set, sign
+convention, and estimator are specified.
+
+## Notation and standing conventions
+
+- Returns and rates are decimal quantities: `0.01` means one percent.
+- Vectors are column vectors, $x^\top$ denotes transpose, and $\mathbf{1}$ is a vector of ones.
+- $A>0$ is the number of observations per year; the default for daily data is $A=252$.
+- A statistic indexed by $t$ may use only the information explicitly stated to be available by
+  time $t$. This timing convention is essential in forecasts and backtests.
+- `NaN` denotes an undefined numerical quantity; it is not interpreted as zero or infinity.
 
 ## 1. Price and return processes
 
-Let \(P_{t,i}>0\) be the adjusted price of asset \(i\) at time \(t\).
+Let $P_{t,i}>0$ be the adjusted price of asset $i$ at time $t$.
 
 ### Definition 1.1 — Simple return
 
@@ -47,23 +57,24 @@ R_{t,i}
 \exp(r_{t,i})-1.
 $$
 
-For \(h\) periods,
+For an integer horizon $h\geq 1$, the return from $t$ to $t+h$ is
 
 $$
-R_{t:t+h,i}
+R_{t\to t+h,i}
 =
 \prod_{j=1}^{h}(1+R_{t+j,i})-1,
 \qquad
-r_{t:t+h,i}
+r_{t\to t+h,i}
 =
 \sum_{j=1}^{h}r_{t+j,i}.
 $$
 
-The implementation never obtains a simple multi-period return by summing simple returns.
+Thus log returns are additive across time, whereas simple returns compound. The implementation
+never obtains a simple multi-period return by summing simple returns.
 
 ## 2. Descriptive statistics
 
-For observations \(x_1,\ldots,x_n\), \(n\geq2\), define
+For finite observations $x_1,\ldots,x_n$ with $n\geq 2$, define
 
 $$
 \bar x
@@ -75,7 +86,7 @@ s^2
 \frac{1}{n-1}\sum_{t=1}^n(x_t-\bar x)^2.
 $$
 
-With \(A\) periods per year, annualised arithmetic mean and volatility are
+With $A$ periods per year, the annualised arithmetic mean and volatility estimators are
 
 $$
 \widehat\mu_{\mathrm{ann}}
@@ -87,27 +98,17 @@ A\bar x,
 \sqrt{A}\,s.
 $$
 
-These formulas assume a fixed observation frequency. They do not convert an irregular
-timestamp series into a regular one.
+The square-root-of-time rule presumes a fixed observation frequency and serially uncorrelated,
+homoskedastic increments for volatility scaling. It does not regularise irregular timestamps.
 
-The standardized sample skewness and excess kurtosis are reported alongside a Jarque–Bera
-normality diagnostic. For sample skewness \(S\) and excess kurtosis \(K\),
-
-$$
-\operatorname{JB}
-=
-\frac{n}{6}
-\left(
-S^2+\frac{K^2}{4}
-\right).
-$$
-
-Under the asymptotic normal null, \(\operatorname{JB}\) is compared with a chi-square
-distribution with two degrees of freedom.
+The implementation also reports the bias-corrected Fisher–Pearson sample skewness and the
+bias-corrected Fisher excess kurtosis. Excess kurtosis is normalised so that a Gaussian
+population has value zero. At least three observations are required for skewness and at least
+four for excess kurtosis; otherwise the statistic is `NaN`.
 
 ## 3. Covariance estimation
 
-Let \(x_t\in\mathbb R^d\) be a return vector and
+Let $x_t\in\mathbb{R}^d$ be a return vector and
 
 $$
 \bar x
@@ -122,15 +123,15 @@ S
 =
 \frac{1}{n-1}
 \sum_{t=1}^{n}
-(x_t-\bar x)(x_t-\bar x)^{\mathsf T}.
+(x_t-\bar x)(x_t-\bar x)^\top.
 $$
 
-The estimator is symmetric and positive semidefinite. It may be singular when \(n\leq d\)
+The estimator is symmetric and positive semidefinite. It may be singular when $n\leq d$
 or when assets are linearly dependent.
 
 ### Definition 3.2 — Shrinkage covariance
 
-For a structured target \(F\) and \(0\leq\delta\leq1\),
+For a structured target $F$ and $0\leq\delta\leq 1$,
 
 $$
 \widehat\Sigma_\delta
@@ -144,26 +145,28 @@ stability.
 
 ### Definition 3.3 — EWMA covariance
 
-Given \(0<\lambda<1\), innovations \(u_t=x_t-\mu_t\), and an initial covariance
-\(\Sigma_0\),
+Given $0<\lambda<1$, innovations $u_t=x_t-\mu_t$, and an initial covariance $\Sigma_0$,
 
 $$
 \Sigma_t
 =
 \lambda\Sigma_{t-1}
 +
-(1-\lambda)u_{t-1}u_{t-1}^{\mathsf T}.
+(1-\lambda)u_tu_t^\top.
 $$
 
-The one-step forecast labelled \(t\) uses information only through \(t-1\).
+Here $\Sigma_t$ is the filtered covariance after observing $u_t$; it can be used as a
+one-step-ahead forecast under the EWMA model. When `demean=true`, the implementation centres
+the supplied estimation window by its sample mean, so the estimator must be fitted inside each
+training window in predictive work.
 
-When a numerical covariance has a small negative eigenvalue from roundoff, a documented
-positive-semidefinite repair replaces
+When positive-semidefinite repair is requested and an eigenvalue lies below the configured
+floor $\varepsilon\geq 0$ beyond numerical tolerance, the implementation replaces
 
 $$
 \Sigma
 =
-Q\operatorname{diag}(\lambda_1,\ldots,\lambda_d)Q^{\mathsf T}
+Q\operatorname{diag}(\lambda_1,\ldots,\lambda_d)Q^\top
 $$
 
 by
@@ -175,52 +178,58 @@ Q\operatorname{diag}
 \left(
 \max(\lambda_1,\varepsilon),\ldots,\max(\lambda_d,\varepsilon)
 \right)
-Q^{\mathsf T}.
+Q^\top.
 $$
+
+The matrix is symmetrised before this eigendecomposition. Eigenvalues already within the
+floating-point tolerance of the floor are accepted without mutation.
 
 ## 4. Factor models
 
-For asset excess returns \(Y_t\in\mathbb R^m\) and factor returns
-\(F_t\in\mathbb R^k\), the time-series factor model is
+For asset excess returns $Y_t\in\mathbb{R}^m$ and factor returns
+$F_t\in\mathbb{R}^k$, the time-series factor model is
 
 $$
 Y_t
 =
-\alpha+B^{\mathsf T}F_t+\varepsilon_t.
+\alpha+B^\top F_t+\varepsilon_t,
 $$
 
-Let \(X\) be the design matrix whose first column is one and whose remaining columns are
-factor returns. The ordinary least-squares coefficient matrix minimizes
+where $\alpha\in\mathbb{R}^m$, $B\in\mathbb{R}^{k\times m}$, and
+$\varepsilon_t\in\mathbb{R}^m$. Let $X\in\mathbb{R}^{n\times(k+1)}$ be the design matrix
+whose first column is one and whose remaining columns are factor returns, and let
+$Y\in\mathbb{R}^{n\times m}$ stack the responses. The ordinary least-squares coefficient
+matrix satisfies
 
 $$
 \widehat C
 \in
-\operatorname*{arg\,min}_{C}
-\lVert Y-XC\rVert_F^2.
+\underset{C\in\mathbb{R}^{(k+1)\times m}}{\arg\min}
+\;\lVert Y-XC\rVert_F^2.
 $$
 
 It is computed by QR/SVD-backed least squares, not by explicitly forming
-\((X^{\mathsf T}X)^{-1}\). In full rank,
+$(X^\top X)^{-1}$. If $X$ has full column rank,
 
 $$
 \widehat C
 =
-(X^{\mathsf T}X)^{-1}X^{\mathsf T}Y.
+(X^\top X)^{-1}X^\top Y.
 $$
 
 CAPM is the one-factor case:
 
 $$
-R_{i,t}-R_{f,t}
+R_{t,i}-R_{t,f}
 =
 \alpha_i
 +
-\beta_i(R_{m,t}-R_{f,t})
+\beta_i(R_{t,m}-R_{t,f})
 +
-\varepsilon_{i,t}.
+\varepsilon_{t,i}.
 $$
 
-For a response \(y\), fitted values and residuals are
+For a scalar response $y$, fitted values and residuals are
 
 $$
 \widehat y
@@ -242,11 +251,15 @@ R^2
 {\sum_t(y_t-\bar y)^2}.
 $$
 
+This definition is undefined when the response is constant. Classical and Newey–West HAC
+coefficient-covariance estimates are available; the HAC estimator uses a Bartlett kernel and
+must be interpreted with its configured lag length.
+
 ## 5. Volatility models
 
 ### Definition 5.1 — EWMA variance
 
-For mean-adjusted return \(\varepsilon_t\),
+For mean-adjusted return $\varepsilon_t=R_t-\mu$,
 
 $$
 \sigma_t^2
@@ -258,6 +271,10 @@ $$
 0<\lambda<1.
 $$
 
+For $t\geq 1$, $\sigma_t^2$ is measurable before observing $R_t$. The first value is either
+supplied explicitly or initialised with the variance of the supplied sample. In out-of-sample
+work, that sample must therefore contain training data only.
+
 ### Definition 5.2 — Gaussian GARCH(1,1)
 
 $$
@@ -265,7 +282,7 @@ $$
 =
 \sigma_t z_t,
 \qquad
-z_t\sim N(0,1),
+z_t\overset{\mathrm{IID}}{\sim}\mathcal{N}(0,1),
 $$
 
 $$
@@ -279,14 +296,15 @@ with
 $$
 \omega>0,
 \qquad
-\alpha\geq0,
+\alpha\geq 0,
 \qquad
-\beta\geq0,
+\beta\geq 0,
 \qquad
 \alpha+\beta<1.
 $$
 
-The last inequality gives covariance stationarity. The unconditional variance is
+Under the stated innovation assumptions, the last inequality gives a finite unconditional
+second moment. It is
 
 $$
 \operatorname{Var}(\varepsilon_t)
@@ -294,41 +312,47 @@ $$
 \frac{\omega}{1-\alpha-\beta}.
 $$
 
-Ignoring the additive constant in the Gaussian log-likelihood, the negative log-likelihood
-is
+Conditional on the mean and initial variance, the Gaussian negative log-likelihood is
 
 $$
-\mathcal L(\omega,\alpha,\beta)
+\mathcal{L}(\omega,\alpha,\beta)
 =
 \frac12
 \sum_{t=1}^n
 \left(
+\log(2\pi)
++
 \log\sigma_t^2
 +
 \frac{\varepsilon_t^2}{\sigma_t^2}
 \right).
 $$
 
-The implementation minimizes this expression subject to the stationarity constraints.
+The implementation minimises this expression subject to the positivity and stationarity
+constraints. The fitted mean defaults to the training-sample mean, and the initial conditional
+variance defaults to the training-sample variance.
 
 ## 6. Loss, value at risk, and expected shortfall
 
-The package uses the positive-loss convention. Given return vector \(R_t\) and weights \(w\),
+The package uses the positive-loss convention. For a portfolio value $V>0$, return vector
+$R_t$, and weights $w$,
 
 $$
 L_t
 =
--w^{\mathsf T}R_t.
+-Vw^\top R_t.
 $$
+
+The normalised return-loss convention is the special case $V=1$.
 
 ### Definition 6.1 — Value at risk
 
-For confidence \(q\in(0,1)\),
+For confidence $q\in(0,1)$ and cumulative distribution function $F_L$,
 
 $$
 \operatorname{VaR}_q(L)
 =
-\inf\{\ell\in\mathbb R:F_L(\ell)\geq q\}.
+\inf\{\ell\in\mathbb{R}:F_L(\ell)\geq q\}.
 $$
 
 VaR is not floored at zero. A negative VaR means that even the selected upper loss quantile
@@ -344,21 +368,53 @@ $$
 \operatorname{VaR}_u(L)\,du.
 $$
 
-This integral definition handles atoms in empirical distributions. An implementation that
-simply averages all observations satisfying \(L\geq\operatorname{VaR}_q\) can give too much
+This quantile-integral definition handles atoms in empirical distributions. An implementation
+that simply averages all observations satisfying $L\geq\operatorname{VaR}_q(L)$ can give too much
 weight to observations tied at the boundary.
+
+For ordered empirical losses $L_{(1)}\leq\cdots\leq L_{(n)}$, let
+
+$$
+k=\lceil nq\rceil,
+\qquad
+\tau=n(1-q),
+\qquad
+m=\lfloor\tau\rfloor,
+\qquad
+f=\tau-m.
+$$
+
+The historical estimators implemented by the package are
+
+$$
+\widehat{\operatorname{VaR}}_q=L_{(k)}
+$$
+
+and
+
+$$
+\widehat{\operatorname{ES}}_q
+=
+\frac{
+\displaystyle\sum_{j=n-m+1}^{n}L_{(j)}+fL_{(n-m)}
+}{\tau},
+$$
+
+where the sum is zero when $m=0$. The fractional boundary mass $f$ makes the estimator equal
+to the integral of the empirical generalized-inverse quantile.
 
 ### Proposition 6.3 — Gaussian formulas
 
 Suppose
 
 $$
-L\sim N(\mu_L,\sigma_L^2),
+L\sim\mathcal{N}(\mu_L,\sigma_L^2),
 \qquad
-\sigma_L>0.
+\sigma_L\geq 0.
 $$
 
-Let \(z_q=\Phi^{-1}(q)\). Then
+Let $z_q=\Phi^{-1}(q)$, where $\Phi$ and $\phi$ are the standard-normal distribution and
+density functions. Then
 
 $$
 \operatorname{VaR}_q(L)
@@ -376,32 +432,33 @@ $$
 \sigma_L\frac{\phi(z_q)}{1-q}.
 $$
 
-For a linear portfolio with return mean \(\mu\) and covariance \(\Sigma\),
+For a linear portfolio with return mean $\mu$ and covariance $\Sigma$,
 
 $$
 \mu_L
 =
--w^{\mathsf T}\mu,
+-Vw^\top\mu,
 \qquad
 \sigma_L
 =
-\sqrt{w^{\mathsf T}\Sigma w}.
+V\sqrt{w^\top\Sigma w}.
 $$
 
 ### Cornish–Fisher adjustment
 
-For standardized skewness \(S\), excess kurtosis \(K\), and Gaussian quantile \(z_q\),
+For bias-corrected standardized skewness $\gamma_1$, excess kurtosis $\gamma_2$, and Gaussian
+quantile $z_q$,
 
 $$
 z_q^{\mathrm{CF}}
 =
 z_q
 +
-\frac{S}{6}(z_q^2-1)
+\frac{\gamma_1}{6}(z_q^2-1)
 +
-\frac{K}{24}(z_q^3-3z_q)
+\frac{\gamma_2}{24}(z_q^3-3z_q)
 -
-\frac{S^2}{36}(2z_q^3-5z_q).
+\frac{\gamma_1^2}{36}(2z_q^3-5z_q).
 $$
 
 The adjusted value at risk is
@@ -412,13 +469,44 @@ $$
 \mu_L+\sigma_Lz_q^{\mathrm{CF}}.
 $$
 
-This is a local asymptotic approximation, not a guarantee of accurate far-tail behavior.
+The package integrates the same approximate quantile function for expected shortfall. With
 
-For the configured Monte Carlo horizon (h), the pipeline uses the explicit IID linear-return
-approximation (mu_h=hmu) and (Sigma_h=hSigma), then simulates multivariate innovations.
-This is square-root-of-time risk scaling for linear portfolio P&L, not exact compounding of
-simple returns or a fitted path-dependent market model. The artifact table records the horizon
-of every row.
+$$
+M_q
+=
+1+\frac{\gamma_1}{6}z_q
++\frac{\gamma_2}{24}(z_q^2-1)
+-\frac{\gamma_1^2}{36}(2z_q^2-1),
+$$
+
+it reports
+
+$$
+\operatorname{ES}^{\mathrm{CF}}_q
+=
+\mu_L+\sigma_L\frac{\phi(z_q)}{1-q}M_q.
+$$
+
+Cornish–Fisher is a truncated asymptotic approximation; it need not be monotone in $q$ and is
+not a guarantee of accurate far-tail behaviour.
+
+### Multi-period Monte Carlo convention
+
+For a configured horizon $h$, the pipeline assumes IID linear-return increments and sets
+
+$$
+\mu_h=h\mu,
+\qquad
+\Sigma_h=h\Sigma.
+$$
+
+The public Monte Carlo API can simulate multivariate Gaussian or covariance-normalised
+Student-$t$ innovations. The configured end-to-end research pipeline currently calls that API
+with its Gaussian default; Student-$t$ is available only through a direct API call until a
+distribution field is added to the research configuration. Both variants apply the empirical
+estimators above to $L=-Vw^\top R$. This is square-root-of-time scaling for linear portfolio
+profit and loss, not exact compounding of simple returns or a fitted path-dependent market
+model. Every pipeline artifact row records its horizon explicitly.
 
 ## 7. VaR backtests
 
@@ -427,29 +515,35 @@ Let
 $$
 I_t
 =
-\mathbf 1_{\{L_t>\operatorname{VaR}_{q,t}\}}.
+\mathbf{1}_{\{L_t>\operatorname{VaR}_{q,t}\}}.
 $$
 
-For \(n\) forecasts and \(x=\sum_tI_t\) exceptions, the expected exception probability is
-\(p=1-q\) and the empirical probability is \(\widehat p=x/n\).
+The strict inequality matches the implementation: a loss exactly equal to VaR is not an
+exception. For $n$ forecasts and $x=\sum_{t=1}^n I_t$ exceptions, the null exception
+probability is $p=1-q$ and the maximum-likelihood estimate is $\widehat p=x/n$.
 
-The Kupiec likelihood-ratio statistic is
+Define the Bernoulli log-likelihood
+
+$$
+\ell(x,n;\pi)
+=
+x\log\pi+(n-x)\log(1-\pi),
+$$
+
+using the continuous-limit convention $0\log 0=0$. The Kupiec likelihood-ratio statistic is
 
 $$
 \operatorname{LR}_{\mathrm{uc}}
 =
--2
-\log
-\left[
-\frac{(1-p)^{n-x}p^x}
-{(1-\widehat p)^{n-x}\widehat p^x}
+-2\left[
+\ell(x,n;p)-\ell(x,n;\widehat p)
 \right].
 $$
 
 Under the asymptotic null of correct unconditional coverage,
-\(\operatorname{LR}_{\mathrm{uc}}\) is chi-square with one degree of freedom.
+$\operatorname{LR}_{\mathrm{uc}}$ has a $\chi_1^2$ limiting distribution.
 
-For transitions \(n_{ij}\) from state \(i\) to state \(j\), define
+For transition counts $n_{ij}$ from state $i$ to state $j$, define
 
 $$
 \widehat\pi_0
@@ -458,11 +552,31 @@ $$
 \qquad
 \widehat\pi_1
 =
-\frac{n_{11}}{n_{10}+n_{11}}.
+\frac{n_{11}}{n_{10}+n_{11}},
+\qquad
+\widehat\pi
+=
+\frac{n_{01}+n_{11}}{n_{00}+n_{01}+n_{10}+n_{11}}.
 $$
 
-The Christoffersen independence statistic compares this two-state Markov likelihood with an
-IID Bernoulli likelihood. Conditional coverage combines unconditional coverage and
+If a conditioning state has no outgoing transitions, its corresponding ratio is set to zero;
+its likelihood contribution is also zero.
+
+The Christoffersen independence statistic compares the IID Bernoulli likelihood with a
+first-order Markov likelihood:
+
+$$
+\operatorname{LR}_{\mathrm{ind}}
+=
+-2\Bigl[
+\ell(n_{01}+n_{11},N;\widehat\pi)
+-\ell(n_{01},n_{00}+n_{01};\widehat\pi_0)
+-\ell(n_{11},n_{10}+n_{11};\widehat\pi_1)
+\Bigr],
+$$
+
+where $N=n_{00}+n_{01}+n_{10}+n_{11}$. A transition row with no observations contributes
+zero to the log-likelihood. Conditional coverage combines unconditional coverage and
 independence:
 
 $$
@@ -473,43 +587,51 @@ $$
 \operatorname{LR}_{\mathrm{ind}}.
 $$
 
+Asymptotically, $\operatorname{LR}_{\mathrm{ind}}\sim\chi_1^2$ and
+$\operatorname{LR}_{\mathrm{cc}}\sim\chi_2^2$ under their respective null hypotheses. These
+approximations can be poor when the number of tail exceptions is small.
+
 ## 8. Portfolio optimisation
 
-Assume expected return vector \(\mu\), covariance matrix \(\Sigma\), and fully invested
+Assume expected return vector $\mu\in\mathbb{R}^d$, covariance matrix
+$\Sigma\in\mathbb{R}^{d\times d}$, and fully invested
 weights
 
 $$
-\mathbf 1^{\mathsf T}w=1.
+\mathbf{1}^\top w=1.
 $$
 
 ### Definition 8.1 — Global minimum-variance portfolio
 
 $$
-\min_w
-w^{\mathsf T}\Sigma w
-\quad\text{subject to}\quad
-\mathbf1^{\mathsf T}w=1.
+\underset{w}{\min}\;w^\top\Sigma w
+\qquad\text{subject to}\qquad
+\mathbf{1}^\top w=1.
 $$
 
-If \(\Sigma\) is positive definite and no inequality constraints are present, the solution is
+If $\Sigma$ is positive definite and no inequality constraints are present, the unique
+solution is
 
 $$
 w_{\mathrm{GMV}}
 =
-\frac{\Sigma^{-1}\mathbf1}
-{\mathbf1^{\mathsf T}\Sigma^{-1}\mathbf1}.
+\frac{\Sigma^{-1}\mathbf{1}}
+{\mathbf{1}^\top\Sigma^{-1}\mathbf{1}}.
 $$
 
-The code solves linear systems and does not explicitly compute \(\Sigma^{-1}\).
+The code solves $\Sigma x=\mathbf{1}$ and normalises $x$; it does not explicitly form
+$\Sigma^{-1}$. If the direct solve fails, it attempts a pseudoinverse. Degenerate singular
+cases can still be rejected when the normalising denominator is zero or non-finite, and a
+pseudoinverse solution need not be unique.
 
 ### Definition 8.2 — Mean–variance utility
 
-For risk-aversion coefficient \(\gamma>0\),
+For risk-aversion coefficient $\gamma>0$,
 
 $$
-\min_w
+\underset{w}{\min}
 \left[
-\frac{\gamma}{2}w^{\mathsf T}\Sigma w-\mu^{\mathsf T}w
+\frac{\gamma}{2}w^\top\Sigma w-\mu^\top w
 \right]
 $$
 
@@ -517,26 +639,41 @@ subject to the configured budget and bounds.
 
 ### Definition 8.3 — Sharpe ratio objective
 
-For risk-free return \(r_f\),
+For a risk-free return $r_f$ expressed at the same horizon as $\mu$,
 
 $$
 \operatorname{SR}(w)
 =
-\frac{w^{\mathsf T}\mu-r_f}
-{\sqrt{w^{\mathsf T}\Sigma w}}.
+\frac{w^\top\mu-r_f}
+{\sqrt{w^\top\Sigma w}}.
 $$
 
 Maximum-Sharpe optimisation is non-linear and is performed numerically with explicit
 feasibility checks.
 
-### Definition 8.4 — Risk parity
+### Definition 8.4 — Efficient frontier
+
+For a feasible target return $\mu_\star$, a frontier point solves
+
+$$
+\underset{w}{\min}\;w^\top\Sigma w
+\qquad\text{subject to}\qquad
+\mathbf{1}^\top w=1,
+\quad
+\mu^\top w=\mu_\star,
+$$
+
+together with the configured bounds. The reported frontier is a numerical collection of these
+solutions, not an interpolation between unconstrained closed-form portfolios.
+
+### Definition 8.5 — Risk parity
 
 Portfolio volatility is
 
 $$
 \sigma_p
 =
-\sqrt{w^{\mathsf T}\Sigma w}.
+\sqrt{w^\top\Sigma w}.
 $$
 
 Marginal and component risk contributions are
@@ -559,19 +696,35 @@ $$
 \sigma_p.
 $$
 
-Equal-risk-contribution weights seek
+For strictly positive risk budgets $b_i$ with $\sum_i b_i=1$ and a nondegenerate portfolio
+$\sigma_p>0$, risk-budgeting weights seek
 
 $$
-\operatorname{RC}_i
+\frac{\operatorname{RC}_i}{\sigma_p}
 =
-\frac{\sigma_p}{d}
+b_i
 $$
 
-for every \(i\), subject to positivity and full investment.
+for every $i$. Equal-risk contribution is the special case $b_i=1/d$.
+
+The implementation solves the convex auxiliary problem
+
+$$
+\underset{x_i>0}{\min}
+\left[
+\frac{1}{2}x^\top\Sigma x-\sum_{i=1}^d b_i\log x_i
+\right]
+$$
+
+and returns $w=x/(\mathbf{1}^\top x)$. At a nondegenerate interior optimum, its first-order
+condition $x_i(\Sigma x)_i=b_i$ yields the requested risk-contribution proportions after
+normalisation. For a singular positive-semidefinite covariance matrix, the optimiser may
+instead return a zero-volatility portfolio; risk shares are then undefined and the result must
+be treated as a degeneracy rather than as verified risk parity.
 
 ## 9. Performance and drawdown
 
-For periodic portfolio returns \(R_t>-1\),
+For periodic portfolio returns $R_t>-1$ and initial wealth $W_0>0$,
 
 $$
 W_t
@@ -579,12 +732,22 @@ W_t
 W_0\prod_{s=1}^t(1+R_s).
 $$
 
+The geometrically annualised return over $n$ observations is
+
+$$
+\widehat R_{\mathrm{ann}}
+=
+\left(\frac{W_n}{W_0}\right)^{A/n}-1.
+$$
+
+This differs from the annualised arithmetic mean in Section 2.
+
 The drawdown process is
 
 $$
 D_t
 =
-\frac{W_t}{\max_{s\leq t}W_s}-1.
+\frac{W_t}{\max_{0\leq s\leq t}W_s}-1.
 $$
 
 Maximum drawdown is
@@ -592,10 +755,10 @@ Maximum drawdown is
 $$
 \operatorname{MDD}
 =
-\min_tD_t.
+\min_{1\leq t\leq n}D_t\leq 0.
 $$
 
-For annualisation factor \(A\) and periodic risk-free return \(R_{f,t}\), the estimated
+For annualisation factor $A$ and periodic risk-free return $R_{t,f}$, the estimated
 Sharpe ratio is
 
 $$
@@ -606,67 +769,75 @@ $$
 {s(R-R_f)}.
 $$
 
-Let \(R_t^-=\min(R_t-\tau,0)\) for target \(\tau\). The Sortino ratio uses downside
-deviation:
+When the backtest API receives a constant annual risk-free return $R_f^{\mathrm{ann}}>-1$, it
+uses the geometrically equivalent periodic value
+$R_f=(1+R_f^{\mathrm{ann}})^{1/A}-1$.
+
+Let $X_t=R_t-\tau_t$ and $X_t^-=\min(X_t,0)$ for a periodic target $\tau_t$. The Sortino
+ratio uses the order-two lower partial moment:
 
 $$
 \widehat{\operatorname{Sortino}}
 =
 \sqrt{A}
-\frac{\bar R-\tau}
-{\sqrt{n^{-1}\sum_t(R_t^-)^2}}.
+\frac{\bar X}
+{\sqrt{n^{-1}\sum_{t=1}^n(X_t^-)^2}}.
 $$
 
-Undefined ratios, including zero-denominator cases, are reported as \(\operatorname{NaN}\),
-not infinity.
+The denominator includes all periods, not only downside periods. Undefined ratios, including
+zero-denominator cases, are reported as `NaN`, not infinity.
 
 ## 10. Backtest accounting
 
-Let \(w_t^+\) be post-trade target weights and \(w_t^-\) be drifted pre-trade weights. After
-asset returns \(R_t\),
+Let $w_t^-$ be the drifted weights immediately before the start-of-period trade, and let
+$w_t^+$ be the weights executed at that trade. A decision recorded at time $t$ first affects
+time $t+\ell$, where the mandatory signal lag satisfies $\ell\geq 1$.
+
+Define the trade vector and the one-way absolute turnover by
 
 $$
-w_{i,t}^-
-=
-\frac{w_{i,t-1}^+(1+R_{i,t})}
-{1+\sum_jw_{j,t-1}^+R_{j,t}}.
+\Delta w_t=w_t^+-w_t^-,
+\qquad
+\operatorname{TO}_t=\sum_i\lvert\Delta w_{t,i}\rvert.
 $$
 
-One-way absolute turnover is
-
-$$
-\operatorname{TO}_t
-=
-\sum_i
-\left|
-w_{i,t}^+-w_{i,t}^-
-\right|.
-$$
-
-For proportional commission \(c\) and slippage \(s\), measured in decimal not basis points,
+This is full one-way turnover; some literature reports one half of this quantity. After
+converting basis-point inputs to decimal rates, let $c$ be commission, $s$ be slippage, and
+$\kappa$ be the convex impact coefficient. The total cost fraction is
 
 $$
 C_t
 =
-(c+s)\operatorname{TO}_t.
+(c+s)\operatorname{TO}_t
++\kappa\sum_i\lvert\Delta w_{t,i}\rvert^{3/2}.
 $$
 
-For gross portfolio return \(G_t=(w_{t-1}^+)^{\mathsf T}R_t\), the cost is paid before the
-period return. The net return therefore satisfies
+The trade occurs first, and the executed portfolio then earns the row-$t$ asset return vector
+$R_t$. Consequently,
 
 $$
-1+R_t^{\mathrm{net}}
+G_t=(w_t^+)^\top R_t,
+\qquad
+1+R_t^{\mathrm{net}}=(1-C_t)(1+G_t).
+$$
+
+Provided $1+G_t>0$, the weights carried into the next row are
+
+$$
+w_{t+1,i}^-
 =
-(1-C_t)(1+G_t).
+\frac{w_{t,i}^+(1+R_{t,i})}{1+(w_t^+)^\top R_t}.
 $$
 
-The implementation reports its turnover convention because some literature defines
-half-turnover instead. Costs are funded proportionally across holdings, leaving relative
-end-of-period weights unchanged; the interaction term \(-C_tG_t\) is therefore intentional.
+This indexing is deliberate: $R_t$ transforms $w_t^+$ into $w_{t+1}^-$, not into $w_t^-$. A
+portfolio-level cost is deducted from equity before the period return and does not change the
+relative end-of-period asset weights. Therefore the interaction term $-C_tG_t$ in net return
+is intentional. If $E_t^-$ is pre-cost equity, the result object's cost table records the
+currency amount $K_t=E_t^-C_t$; its `total_cost` summary is $\sum_tK_t$, not a decimal return.
 
 ## 11. Predictive modelling
 
-For forecast horizon \(h\), the log-return regression target is
+For forecast horizon $h\geq 1$, the log-return regression target is
 
 $$
 y_t^{(h)}
@@ -679,43 +850,70 @@ The corresponding direction target is
 $$
 c_t^{(h)}
 =
-\mathbf1_{\{y_t^{(h)}>0\}}.
+\mathbf{1}_{\{y_t^{(h)}>0\}}.
 $$
 
-All rolling features end at the decision timestamp. Learned preprocessing is fitted inside
-each chronological training fold.
+Every rolling feature stamped at decision timestamp $t$ uses observations only through
+$t-1$. Validation folds are chronological and non-overlapping; observations whose forward
+labels can cross a test boundary are purged. Learned preprocessing is fitted separately inside
+each training fold.
 
-For observations \(y_t\) and forecasts \(\widehat y_t\), mean squared error and mean absolute
-error are
-
-$$
-\operatorname{MSE}
-=
-\frac1n\sum_{t=1}^n(y_t-\widehat y_t)^2,
-$$
+For observations $y_t$ and forecasts $\widehat y_t$, the principal scale metrics are
 
 $$
 \operatorname{MAE}
 =
-\frac1n\sum_{t=1}^n|y_t-\widehat y_t|.
+\frac{1}{n}\sum_{t=1}^n\lvert y_t-\widehat y_t\rvert
 $$
 
-Directional accuracy is
+and
+
+$$
+\operatorname{RMSE}
+=
+\sqrt{\frac{1}{n}\sum_{t=1}^n(y_t-\widehat y_t)^2}.
+$$
+
+Directional accuracy follows the implementation's negative-versus-nonnegative convention:
 
 $$
 \operatorname{DA}
 =
-\frac1n
+\frac{1}{n}
 \sum_{t=1}^n
-\mathbf1_{\{\operatorname{sign}(y_t)=\operatorname{sign}(\widehat y_t)\}}.
+\mathbf{1}_{\{(y_t<0)\,\Longleftrightarrow\,(\widehat y_t<0)\}}.
 $$
+
+For binary labels $c_t\in\{0,1\}$ and predicted probabilities $\widehat p_t\in(0,1)$, the
+probability scores include
+
+$$
+\operatorname{Brier}
+=
+\frac{1}{n}\sum_{t=1}^n(\widehat p_t-c_t)^2
+$$
+
+and
+
+$$
+\operatorname{LogLoss}
+=
+-\frac{1}{n}\sum_{t=1}^n
+\left[
+c_t\log\widehat p_t+(1-c_t)\log(1-\widehat p_t)
+\right].
+$$
+
+Probabilities are clipped away from zero and one for numerical stability, and class labels use
+the threshold $\widehat p_t\geq 1/2$.
 
 These statistical metrics are reported separately from strategy return, turnover, cost, and
 drawdown.
 
 ## 12. Monte Carlo option benchmark
 
-The C++ component uses the risk-neutral geometric Brownian motion model
+The C++ component uses risk-neutral geometric Brownian motion. With continuously compounded
+risk-free rate $r$, continuous dividend yield $q_d$, volatility $\sigma$, and maturity $T$,
 
 $$
 S_T
@@ -723,15 +921,15 @@ S_T
 S_0
 \exp
 \left[
-\left(r-q-\frac{\sigma^2}{2}\right)T
+\left(r-q_d-\frac{\sigma^2}{2}\right)T
 +
 \sigma\sqrt{T}\,Z
 \right],
 \qquad
-Z\sim N(0,1).
+Z\sim\mathcal{N}(0,1).
 $$
 
-For a European call with strike \(K\), the discounted Monte Carlo estimator is
+For a European call with strike $K$, the discounted Monte Carlo estimator is
 
 $$
 \widehat C_n
@@ -747,7 +945,7 @@ The analytic Black–Scholes benchmark is
 $$
 C
 =
-S_0e^{-qT}\Phi(d_1)
+S_0e^{-q_dT}\Phi(d_1)
 -
 Ke^{-rT}\Phi(d_2),
 $$
@@ -757,12 +955,24 @@ where
 $$
 d_1
 =
-\frac{\log(S_0/K)+(r-q+\sigma^2/2)T}
-{\sigma\sqrt T},
+\frac{\log(S_0/K)+(r-q_d+\sigma^2/2)T}
+{\sigma\sqrt{T}},
 \qquad
 d_2
 =
-d_1-\sigma\sqrt T.
+d_1-\sigma\sqrt{T}.
 $$
 
-The Monte Carlo standard error is estimated from the sample variance of discounted payoffs.
+Without variance reduction, let $Y_j=e^{-rT}\max(S_T^{(j)}-K,0)$ and let $s_Y^2$ be its sample
+variance. The estimated Monte Carlo standard error is
+
+$$
+\widehat{\operatorname{SE}}(\widehat C_n)
+=
+\frac{s_Y}{\sqrt{n}}.
+$$
+
+When antithetic sampling is enabled, one pair average formed from $Z_j$ and $-Z_j$ is treated
+as one independent observation. The standard error is therefore computed from the sample
+variance of the pair averages divided by the number of independent pairs, not by incorrectly
+treating both legs as IID observations.

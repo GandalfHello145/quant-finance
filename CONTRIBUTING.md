@@ -6,8 +6,8 @@ reproducibility contracts.
 ## Development setup
 
 ```bash
-git clone https://github.com/GandalfHello145/quant-finance-lab.git
-cd quant-finance-lab
+git clone https://github.com/GandalfHello145/quant-finance.git
+cd quant-finance
 python -m venv .venv
 source .venv/bin/activate
 python -m pip install -e ".[dev]"
@@ -21,6 +21,7 @@ ruff format src tests examples scripts
 ruff check src tests examples scripts
 mypy src/qf_lab
 pytest --cov=qf_lab
+python scripts/check_markdown_math.py
 qflab demo --config configs/demo.yaml
 ```
 
@@ -42,6 +43,23 @@ A pull request that adds or changes an estimator should include:
 - a numerical-stability explanation where relevant;
 - timing and information assumptions if used in forecasting; and
 - a documentation update.
+
+## Markdown mathematics
+
+GitHub and the documentation site share one notation convention:
+
+- write inline mathematics as `$x_t$`;
+- place each `$$` display delimiter on its own line;
+- use `aligned`, `cases`, or matrix environments only inside a display block;
+- keep inline formulas on one physical Markdown line; and
+- keep inline code spans on one physical Markdown line, using a fenced block for multiline
+  literals;
+- put literal LaTeX examples in inline or fenced code.
+
+The repository rejects legacy `\(...\)` and `\[...\]` delimiters because their rendering
+differs between GitHub and MkDocs. The single-line code-span rule is an intentionally stricter
+repository convention that makes delimiter checks deterministic. Run
+`python scripts/check_markdown_math.py` before opening a pull request.
 
 Simulation functions must accept a seed or explicit random generator. Network access must
 remain optional and absent from core unit tests.

@@ -21,10 +21,25 @@ The project emphasizes:
 The resulting artifact directory contains a manifest, configuration, source data, numerical
 tables, model predictions, strategy accounting, figures, and a research report.
 
+## Documentation map
+
+- [Architecture](architecture.md) explains the pipeline and component boundaries.
+- [Mathematical notation](math_notation.md) fixes the project's symbols, units, and timing
+  conventions.
+- [Mathematical methods](mathematical_methods.md) derives the implemented estimators.
+- [Data contract](data_contract.md) defines valid input data and return-gap handling.
+- [Backtesting methodology](backtesting.md) specifies event order, costs, and portfolio
+  accounting.
+- [Model validation](model_validation.md) describes chronological evaluation and leakage
+  tests.
+- [Reproducibility](reproducibility.md) defines run identity and provenance.
+- [Research report guide](research_report.md) explains how to review generated artifacts.
+- [Limitations](limitations.md) states what the software and its results cannot establish.
+
 ## Scope
 
 The code is research and educational software. It does not connect to a broker, recommend
 investments, or establish that a historical or synthetic strategy will remain profitable.
 
-Continue with the [architecture](architecture.md), [mathematical methods](mathematical_methods.md),
-and [model-validation](model_validation.md) documents.
+For a first technical reading, continue with the [architecture](architecture.md),
+[notation](math_notation.md), and [mathematical methods](mathematical_methods.md).

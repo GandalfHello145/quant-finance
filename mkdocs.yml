@@ -35,6 +35,7 @@ nav:
   - Home: index.md
   - Architecture: architecture.md
   - Data contract: data_contract.md
+  - Mathematical notation: math_notation.md
   - Mathematical methods: mathematical_methods.md
   - Backtesting: backtesting.md
   - Model validation: model_validation.md
