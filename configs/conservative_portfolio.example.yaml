@@ -1,0 +1,58 @@
+project:
+  name: conservative-risk-study
+  seed: 17
+  offline: true
+  output_dir: artifacts
+
+data:
+  source: synthetic
+  symbols: [EQUITY, BOND, GOLD, CASH_PROXY]
+  start: "2015-01-02"
+  end: "2025-12-31"
+  missing_policy: drop
+  synthetic_observations: 2772
+
+features:
+  return_type: simple
+  lags: [1, 5, 21]
+  volatility_windows: [21, 63, 126]
+  momentum_windows: [21, 63, 252]
+  periods_per_year: 252
+  forecast_horizon: 1
+
+risk:
+  confidence_levels: [0.95, 0.99]
+  var_methods: [historical, gaussian]
+  ewma_decay: 0.97
+  monte_carlo_paths: 100000
+  monte_carlo_horizon: 63
+
+portfolio:
+  method: minimum_variance
+  long_only: true
+  risk_free_rate: 0.02
+  max_weight: 0.50
+  covariance_method: ledoit_wolf
+  minimum_history: 252
+
+model:
+  task: regression
+  models: [naive, ridge]
+  backtest_model: ridge
+  minimum_train_size: 504
+  test_size: 63
+  step_size: 63
+  expanding: true
+  gap: 1
+
+backtest:
+  initial_capital: 100000.0
+  transaction_cost_bps: 3.0
+  slippage_bps: 1.0
+  signal_lag: 1
+  target_volatility: 0.08
+  max_leverage: 1.0
+  rebalance_frequency: 21
+
+report:
+  title: Conservative Multi-Asset Risk Study

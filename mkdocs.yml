@@ -1,0 +1,43 @@
+site_name: Quant Finance Lab
+site_description: Reproducible quantitative-finance research, risk, ML, and backtesting
+site_url: https://gandalfhello145.github.io/quant-finance-lab/
+repo_url: https://github.com/GandalfHello145/quant-finance-lab
+repo_name: GandalfHello145/quant-finance-lab
+
+theme:
+  name: material
+  features:
+    - navigation.sections
+    - navigation.top
+    - content.code.copy
+  palette:
+    - scheme: default
+      primary: indigo
+      accent: blue
+
+markdown_extensions:
+  - admonition
+  - attr_list
+  - md_in_html
+  - pymdownx.arithmatex:
+      generic: true
+  - pymdownx.highlight
+  - pymdownx.superfences:
+      custom_fences:
+        - name: mermaid
+          class: mermaid
+          format: !!python/name:pymdownx.superfences.fence_code_format
+
+extra_javascript:
+  - https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js
+
+nav:
+  - Home: index.md
+  - Architecture: architecture.md
+  - Data contract: data_contract.md
+  - Mathematical methods: mathematical_methods.md
+  - Backtesting: backtesting.md
+  - Model validation: model_validation.md
+  - Reproducibility: reproducibility.md
+  - Research report: research_report.md
+  - Limitations: limitations.md
