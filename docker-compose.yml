@@ -1,0 +1,7 @@
+services:
+  qflab:
+    build: .
+    volumes:
+      - ./artifacts:/app/artifacts
+      - ./data:/app/data
+    command: ["demo", "--config", "configs/demo.yaml"]
