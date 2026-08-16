@@ -3,7 +3,10 @@
 from __future__ import annotations
 
 import hashlib
+import json
+import os
 import shutil
+import tempfile
 from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
@@ -13,7 +16,12 @@ import numpy as np
 import pandas as pd
 
 from qf_lab.analytics import descriptive_statistics, estimate_covariance, fit_capm
-from qf_lab.backtesting import BacktestResult, LinearCostModel, VectorizedBacktester
+from qf_lab.backtesting import (
+    BacktestResult,
+    LinearCostModel,
+    VectorizedBacktester,
+    performance_metrics,
+)
 from qf_lab.config import LabConfig
 from qf_lab.data import (
     SyntheticMarketConfig,
@@ -23,6 +31,7 @@ from qf_lab.data import (
 )
 from qf_lab.exceptions import ConfigurationError, OptimizationError
 from qf_lab.features import build_return_prediction_dataset, compute_returns
+from qf_lab.inference import performance_bootstrap_intervals, white_reality_check
 from qf_lab.models import (
     PurgedWalkForwardSplit,
     classification_metrics,
@@ -34,10 +43,11 @@ from qf_lab.optimization import (
     efficient_frontier,
     maximum_sharpe_portfolio,
     minimum_variance_portfolio,
+    risk_contributions,
     risk_parity_portfolio,
 )
 from qf_lab.reporting import create_research_figures, render_research_report, write_json
-from qf_lab.reproducibility import build_manifest, seed_everything
+from qf_lab.reproducibility import build_manifest, file_sha256, seed_everything
 from qf_lab.risk import (
     cornish_fisher_var_es,
     fit_garch11,
@@ -75,6 +85,117 @@ def _dataframe_hash(frame: pd.DataFrame) -> str:
     digest.update(pd.util.hash_pandas_object(frame.index).to_numpy().tobytes())
     digest.update(pd.util.hash_pandas_object(frame, index=True).to_numpy().tobytes())
     return digest.hexdigest()
+
+
+def _validate_completed_artifact_directory(
+    directory: Path,
+    *,
+    expected_destination: Path,
+) -> Mapping[str, Any]:
+    """Validate one indexed bundle and return its stable run provenance."""
+
+    try:
+        index = json.loads((directory / "artifact_index.json").read_text(encoding="utf-8"))
+        manifest = json.loads((directory / "run_manifest.json").read_text(encoding="utf-8"))
+        declared = index["files"]
+        checksums = index["checksums"]
+    except (OSError, UnicodeError, json.JSONDecodeError, KeyError, TypeError) as exc:
+        raise ConfigurationError(
+            f"Existing artifact directory is not a completed indexed bundle: {directory}"
+        ) from exc
+    if (
+        index.get("hash_algorithm") != "sha256"
+        or not isinstance(declared, list)
+        or not all(isinstance(value, str) for value in declared)
+        or len(set(declared)) != len(declared)
+        or not isinstance(checksums, dict)
+    ):
+        raise ConfigurationError(f"Existing artifact index is invalid: {directory}")
+    discovered_paths = list(directory.rglob("*"))
+    if any(path.is_symlink() for path in discovered_paths):
+        raise ConfigurationError(f"Existing artifact bundle contains a symbolic link: {directory}")
+    actual_paths = [path for path in discovered_paths if path.is_file()]
+    actual = {path.relative_to(directory).as_posix() for path in actual_paths}
+    declared_set = set(declared)
+    hashed = actual.difference({"artifact_index.json"})
+    if declared_set != actual or set(checksums) != hashed:
+        raise ConfigurationError(f"Existing artifact inventory is incomplete: {directory}")
+    for relative in sorted(hashed):
+        expected = checksums[relative]
+        if (
+            not isinstance(expected, str)
+            or len(expected) != 64
+            or file_sha256(directory / relative) != expected
+        ):
+            raise ConfigurationError(
+                f"Existing artifact checksum does not match for {relative}: {directory}"
+            )
+    if not isinstance(manifest, dict):
+        raise ConfigurationError(f"Existing run manifest is invalid: {directory}")
+    run_id = index.get("run_id")
+    if (
+        not isinstance(run_id, str)
+        or run_id != expected_destination.name
+        or manifest.get("run_id") != run_id
+    ):
+        raise ConfigurationError(f"Artifact run identifiers do not match: {directory}")
+    artifact_directory = manifest.get("artifact_directory")
+    if (
+        not isinstance(artifact_directory, str)
+        or Path(artifact_directory).resolve() != expected_destination.resolve()
+    ):
+        raise ConfigurationError(f"Artifact manifest path does not match: {directory}")
+    provenance_keys = (
+        "run_id",
+        "seed",
+        "configuration_hash",
+        "data_hash",
+        "source_hash",
+        "python_version",
+        "platform",
+        "package_versions",
+    )
+    return {
+        "provenance": {key: manifest.get(key) for key in provenance_keys},
+        # Creation time changes on an otherwise identical rerun, so compare all
+        # substantive payloads while excluding only its containing manifest.
+        "payload_checksums": {
+            relative: checksums[relative]
+            for relative in sorted(hashed.difference({"run_manifest.json"}))
+        },
+    }
+
+
+def _publish_staged_directory(staging: Path, destination: Path) -> None:
+    """Publish a completed bundle once; preserve an identical valid run immutably."""
+
+    if not staging.is_dir() or staging.is_symlink():
+        raise ConfigurationError(f"Artifact staging path is not a directory: {staging}")
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    staged_provenance = _validate_completed_artifact_directory(
+        staging,
+        expected_destination=destination,
+    )
+    if destination.exists() or destination.is_symlink():
+        if destination.is_symlink() or not destination.is_dir():
+            raise ConfigurationError(
+                f"Refusing to replace non-directory artifact path: {destination}"
+            )
+        existing_provenance = _validate_completed_artifact_directory(
+            destination,
+            expected_destination=destination,
+        )
+        if existing_provenance["provenance"] != staged_provenance["provenance"]:
+            raise ConfigurationError(
+                f"Existing artifact provenance conflicts with staged run: {destination}"
+            )
+        if existing_provenance["payload_checksums"] != staged_provenance["payload_checksums"]:
+            raise ConfigurationError(
+                f"Existing artifact payload conflicts with staged run: {destination}"
+            )
+        shutil.rmtree(staging)
+        return
+    os.replace(staging, destination)
 
 
 def _missing_policy(name: str) -> Literal["raise", "drop", "ffill"]:
@@ -262,8 +383,32 @@ def _portfolio(
     else:
         raise ConfigurationError(f"Unsupported portfolio method: {method}")
 
+    uncapped_weights = np.asarray(weights, dtype=float).copy()
     if config.portfolio.long_only or method in {"equal_weight", "inverse_volatility"}:
         weights = _cap_long_only(weights, config.portfolio.max_weight)
+    if method == "risk_parity":
+        contributions = risk_contributions(weights, covariance)
+        contribution_total = float(np.sum(contributions))
+        achieved_budgets = contributions / contribution_total
+        target_budgets = np.full(len(weights), 1.0 / len(weights))
+        cap_changed_solution = not np.allclose(weights, uncapped_weights, atol=1e-10)
+        optimization_metadata.update(
+            configured_method="risk_parity",
+            method=("risk_parity_capped_heuristic" if cap_changed_solution else "risk_parity"),
+            max_weight_cap_bound=cap_changed_solution,
+            target_risk_budget=target_budgets.tolist(),
+            achieved_risk_budget=achieved_budgets.tolist(),
+            maximum_absolute_risk_budget_residual=float(
+                np.max(np.abs(achieved_budgets - target_budgets))
+            ),
+            cap_disclosure=(
+                "The unconstrained risk-parity solution was projected onto the capped simplex; "
+                "the reported portfolio is a capped heuristic, not an exact bounded "
+                "risk-budgeting optimum."
+                if cap_changed_solution
+                else "The max-weight cap did not alter the risk-parity solution."
+            ),
+        )
     series = pd.Series(weights, index=returns.columns, name="weight")
     optimization_metadata.update(
         expected_annual_return=float(weights @ mean_returns),
@@ -273,12 +418,27 @@ def _portfolio(
 
 
 def _factor_table(returns: pd.DataFrame, config: LabConfig) -> pd.DataFrame:
-    market = returns.mean(axis=1)
     periodic_risk_free = (1.0 + config.portfolio.risk_free_rate) ** (
         1.0 / config.features.periods_per_year
     ) - 1.0
     rows: list[dict[str, Any]] = []
     for asset in returns.columns:
+        factor_members = [str(column) for column in returns.columns if column != asset]
+        if not factor_members:
+            rows.append(
+                {
+                    "asset": asset,
+                    "factor_definition": "unavailable_single_asset_universe",
+                    "factor_members": "",
+                    "alpha_periodic": np.nan,
+                    "beta": np.nan,
+                    "r_squared": np.nan,
+                    "alpha_t_statistic": np.nan,
+                    "observations": len(returns),
+                }
+            )
+            continue
+        market = returns[factor_members].mean(axis=1)
         result = fit_capm(
             returns[asset].to_numpy(),
             market.to_numpy(),
@@ -289,6 +449,8 @@ def _factor_table(returns: pd.DataFrame, config: LabConfig) -> pd.DataFrame:
         rows.append(
             {
                 "asset": asset,
+                "factor_definition": "leave_one_out_equal_weight_universe_proxy",
+                "factor_members": ",".join(factor_members),
                 "alpha_periodic": float(np.asarray(result.alpha).reshape(-1)[0]),
                 "beta": float(np.asarray(result.betas).reshape(-1)[0]),
                 "r_squared": float(np.asarray(result.r_squared).reshape(-1)[0]),
@@ -391,7 +553,11 @@ def _model_study(
     config: LabConfig,
     prices: pd.DataFrame,
 ) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame | None]:
-    focus = str(prices.columns[0])
+    focus = config.model.target_symbol or str(prices.columns[0])
+    if focus not in prices.columns:
+        raise ConfigurationError(
+            f"model.target_symbol {focus!r} is not present in the validated price columns"
+        )
     dataset = build_return_prediction_dataset(
         prices[[focus]],
         horizon=config.features.forecast_horizon,
@@ -433,6 +599,7 @@ def _model_study(
             comparison_rows.append(
                 {
                     "model": configured_name,
+                    "target_symbol": focus,
                     "status": "optional example; not run by the core pipeline",
                     "n_predictions": 0,
                     "selected_for_backtest": False,
@@ -462,6 +629,7 @@ def _model_study(
             target,
             splitter,
             task=config.model.task,
+            label_end_times=dataset.label_end_times,
         )
         if predictions.empty:
             continue
@@ -482,6 +650,7 @@ def _model_study(
             )
         metrics.update(
             model=configured_name,
+            target_symbol=focus,
             status="completed",
             n_predictions=len(predictions),
             n_folds=int(predictions["fold"].nunique()),
@@ -525,15 +694,30 @@ def _prediction_targets(
     predictions: pd.DataFrame | None,
     *,
     task: Literal["regression", "classification"] = "regression",
+    target_symbol: str | None = None,
 ) -> pd.DataFrame | None:
+    """Map one-period predictions to explicit next-period portfolio targets.
+
+    Rows without an out-of-sample prediction are explicit cash targets.  They
+    must not be all-missing because the backtester interprets an all-missing row
+    as an instruction to hold the preceding position.
+    """
+
     if predictions is None or predictions.empty:
         return None
-    focus = str(returns.columns[0])
-    targets = pd.DataFrame(np.nan, index=returns.index, columns=returns.columns)
+    prediction_column = str(predictions.columns[0])
+    inferred = (
+        prediction_column.removesuffix("__prediction")
+        if prediction_column.endswith("__prediction")
+        else str(returns.columns[0])
+    )
+    focus = target_symbol or inferred
+    if focus not in returns.columns:
+        raise ConfigurationError(f"Prediction target {focus!r} is not a return column")
+    targets = pd.DataFrame(0.0, index=returns.index, columns=returns.columns)
     prediction_series = predictions.iloc[:, 0]
     common = targets.index.intersection(prediction_series.index)
     for timestamp in common:
-        targets.loc[timestamp] = 0.0
         prediction = float(prediction_series.loc[timestamp])
         score = prediction - 0.5 if task == "classification" else prediction
         targets.loc[timestamp, focus] = float(np.sign(score))
@@ -567,7 +751,12 @@ def _run_backtests(
     prices: pd.DataFrame,
     returns: pd.DataFrame,
     predictions: pd.DataFrame | None,
-) -> tuple[dict[str, BacktestResult], pd.DataFrame, pd.DataFrame | None]:
+) -> tuple[
+    dict[str, BacktestResult],
+    pd.DataFrame,
+    pd.DataFrame | None,
+    Mapping[str, Any],
+]:
     costs = LinearCostModel(
         transaction_cost_bps=config.backtest.transaction_cost_bps,
         slippage_bps=config.backtest.slippage_bps,
@@ -613,13 +802,48 @@ def _run_backtests(
         "mean_reversion": strategy_engine.run(returns, reversion),
     }
     model_targets = (
-        _prediction_targets(returns, predictions, task=config.model.task)
+        _prediction_targets(
+            returns,
+            predictions,
+            task=config.model.task,
+            target_symbol=config.model.target_symbol,
+        )
         if config.features.forecast_horizon == 1
         else None
     )
     if model_targets is not None and model_targets.notna().all(axis=1).any():
         results["walk_forward_model"] = strategy_engine.run(returns, model_targets)
-    return results, strategic, model_targets
+
+    decision_times: dict[str, Any] = {}
+    target_frames = {
+        "buy_and_hold": benchmark,
+        "strategic_portfolio": strategic,
+        "trend": trend,
+        "mean_reversion": reversion,
+    }
+    for name, targets in target_frames.items():
+        complete = targets.notna().all(axis=1)
+        if complete.any():
+            first = int(np.flatnonzero(complete.to_numpy())[0])
+            decision_times[name] = complete.index[first]
+    if "walk_forward_model" in results and predictions is not None and not predictions.empty:
+        decision_times["walk_forward_model"] = predictions.index[0]
+
+    execution_times: dict[str, Any] = {}
+    for name in set(results).difference(decision_times):
+        # A strategy whose estimator never becomes available is an all-cash
+        # comparator on this sample.  It has no later information-driven
+        # inception date to impose on the common window.
+        execution_times[name] = returns.index[0]
+    for name, decision_time in decision_times.items():
+        location = int(returns.index.get_indexer([decision_time])[0])
+        execution_position = location + config.backtest.signal_lag
+        if location < 0 or execution_position >= len(returns):
+            raise ConfigurationError(
+                f"Strategy {name!r} has no executable observation after its first decision"
+            )
+        execution_times[name] = returns.index[execution_position]
+    return results, strategic, model_targets, execution_times
 
 
 def _frontier_table(
@@ -670,6 +894,175 @@ def _frontier_table(
     return table
 
 
+def _backtest_summary_for_window(
+    result: BacktestResult,
+    *,
+    start: Any,
+    end: Any,
+    annual_risk_free_rate: float,
+) -> dict[str, float]:
+    """Compute one strategy summary after rebasing it to a declared window."""
+
+    net = result.net_returns.loc[start:end]
+    gross = result.gross_returns.loc[start:end]
+    if len(net) < 2:
+        raise ConfigurationError("The common backtest comparison window is too short")
+    metrics = dict(
+        performance_metrics(
+            net,
+            periods_per_year=result.periods_per_year,
+            annual_risk_free_rate=annual_risk_free_rate,
+        )
+    )
+    net_values = net.to_numpy(dtype=float)
+    gross_values = gross.to_numpy(dtype=float)
+    cost_fractions = 1.0 - (1.0 + net_values) / (1.0 + gross_values)
+    equity_before = result.initial_capital * np.concatenate(
+        (np.array([1.0]), np.cumprod(1.0 + net_values[:-1]))
+    )
+    rebased_cost = float(np.sum(equity_before * cost_fractions))
+    terminal_wealth = result.initial_capital * float(np.prod(1.0 + net_values))
+    metrics.update(
+        gross_total_return=float(np.prod(1.0 + gross_values) - 1.0),
+        total_turnover=float(result.turnover.loc[start:end].sum()),
+        total_cost=rebased_cost,
+        total_cost_as_fraction_of_initial_capital=rebased_cost / result.initial_capital,
+        sum_periodic_cost_fractions=float(np.sum(cost_fractions)),
+        terminal_equity=terminal_wealth,
+    )
+    return metrics
+
+
+def _backtest_comparison_window(
+    backtests: Mapping[str, BacktestResult],
+    *,
+    strategy_inceptions: Mapping[str, Any],
+    annual_risk_free_rate: float,
+) -> tuple[dict[str, dict[str, float]], pd.DataFrame, Mapping[str, Any]]:
+    """Align strategy summaries to their latest empirical inception date.
+
+    Inception is the first row on which a complete, sufficiently lagged target
+    or out-of-sample forecast is executable.  It is supplied by the strategy
+    construction layer, so a valid cash decision is not confused with missing
+    model coverage.
+    """
+
+    if not backtests:
+        raise ConfigurationError("At least one backtest is required for comparison")
+    if set(strategy_inceptions) != set(backtests):
+        raise ConfigurationError("Strategy inception metadata must cover every backtest")
+    starts = dict(strategy_inceptions)
+    common_end: Any | None = None
+    for result in backtests.values():
+        strategy_end = result.net_returns.index[-1]
+        common_end = strategy_end if common_end is None else min(common_end, strategy_end)
+    common_start = max(starts.values())
+    if common_end is None or common_start > common_end:
+        raise ConfigurationError("Backtest strategies do not share a comparison window")
+
+    common_returns = pd.DataFrame(
+        {
+            name: result.net_returns.loc[common_start:common_end]
+            for name, result in backtests.items()
+        }
+    ).dropna(how="any")
+    if len(common_returns) < 2:
+        raise ConfigurationError("The common backtest comparison window has fewer than two rows")
+    actual_start = common_returns.index[0]
+    actual_end = common_returns.index[-1]
+    summaries = {
+        name: _backtest_summary_for_window(
+            result,
+            start=actual_start,
+            end=actual_end,
+            annual_risk_free_rate=annual_risk_free_rate,
+        )
+        for name, result in backtests.items()
+    }
+    metadata: Mapping[str, Any] = {
+        "definition": "latest first executable target or out-of-sample forecast",
+        "strategy_inception": {name: str(value) for name, value in starts.items()},
+        "common_start": str(actual_start),
+        "common_end": str(actual_end),
+        "common_observations": len(common_returns),
+    }
+    return summaries, common_returns, metadata
+
+
+def _strategy_family_inference(
+    config: LabConfig,
+    common_returns: pd.DataFrame,
+) -> tuple[pd.DataFrame, pd.DataFrame, Mapping[str, Any]]:
+    """Estimate dependence-aware intervals and White's strategy-family test."""
+
+    if not config.inference.enabled:
+        return pd.DataFrame(), pd.DataFrame(), {"enabled": False}
+    benchmark = config.inference.benchmark
+    if benchmark not in common_returns.columns:
+        raise ConfigurationError(
+            f"inference.benchmark {benchmark!r} is not a generated backtest strategy"
+        )
+    seed_sequence = np.random.SeedSequence([config.project.seed, 0x51464C42])
+    interval_rng, reality_rng = (np.random.default_rng(seed) for seed in seed_sequence.spawn(2))
+    intervals = performance_bootstrap_intervals(
+        common_returns,
+        periods_per_year=config.features.periods_per_year,
+        annual_risk_free_rate=config.portfolio.risk_free_rate,
+        bootstrap_samples=config.inference.bootstrap_samples,
+        confidence_level=config.inference.confidence_level,
+        expected_block_length=config.inference.expected_block_length,
+        rng=interval_rng,
+    )
+
+    candidates = [name for name in common_returns.columns if name != benchmark]
+    if not candidates:
+        return (
+            intervals,
+            pd.DataFrame(),
+            {
+                "enabled": True,
+                "status": "no candidate strategies were available",
+                "benchmark": benchmark,
+            },
+        )
+    reality = white_reality_check(
+        common_returns[candidates].to_numpy(),
+        common_returns[benchmark].to_numpy(),
+        bootstrap_samples=config.inference.bootstrap_samples,
+        expected_block_length=config.inference.expected_block_length,
+        rng=reality_rng,
+    )
+    differentials = pd.DataFrame(
+        {
+            "candidate": candidates,
+            "benchmark": benchmark,
+            "mean_periodic_return_difference": reality.mean_differentials,
+            "annualized_arithmetic_mean_difference": (
+                reality.mean_differentials * config.features.periods_per_year
+            ),
+        }
+    )
+    summary: Mapping[str, Any] = {
+        "enabled": True,
+        "test": "White Reality Check",
+        "null_hypothesis": "no supplied candidate has positive expected return differential",
+        "performance_measure": "candidate net return minus benchmark net return",
+        "benchmark": benchmark,
+        "candidates": candidates,
+        "best_candidate": candidates[reality.best_candidate],
+        "observed_statistic": reality.observed_statistic,
+        "p_value": reality.p_value,
+        "bootstrap_samples": reality.bootstrap_samples,
+        "expected_block_length": reality.expected_block_length,
+        "observations": reality.n_observations,
+        "scope_warning": (
+            "The family contains only strategies generated in this run; undisclosed earlier "
+            "experiments are not corrected."
+        ),
+    }
+    return intervals, differentials, summary
+
+
 def run_research_pipeline(
     config: LabConfig,
     *,
@@ -697,15 +1090,7 @@ def run_research_pipeline(
         project_root=root,
         output_root=output_root,
     )
-    run_directory = Path(manifest.artifact_directory)
-    figure_directory = run_directory / "figures"
-    if run_directory.exists():
-        if run_directory.is_symlink() or not run_directory.is_dir():
-            raise ConfigurationError(
-                f"Refusing to replace non-directory artifact path: {run_directory}"
-            )
-        shutil.rmtree(run_directory)
-    run_directory.mkdir(parents=True, exist_ok=True)
+    final_run_directory = Path(manifest.artifact_directory)
 
     descriptive = _descriptive_table(analytical_returns)
     weights, optimization_metadata, mean_returns, covariance = _portfolio(config, simple_returns)
@@ -714,7 +1099,7 @@ def run_research_pipeline(
         config, simple_returns, weights, rng
     )
     model_comparison, predictions, selected_predictions = _model_study(config, prices)
-    backtests, strategic_targets, model_targets = _run_backtests(
+    backtests, strategic_targets, model_targets, strategy_inceptions = _run_backtests(
         config,
         prices,
         simple_returns,
@@ -724,6 +1109,16 @@ def run_research_pipeline(
         name: dict(result.summary(config.portfolio.risk_free_rate))
         for name, result in backtests.items()
     }
+    common_backtest_metrics, common_strategy_returns, comparison_window = (
+        _backtest_comparison_window(
+            backtests,
+            strategy_inceptions=strategy_inceptions,
+            annual_risk_free_rate=config.portfolio.risk_free_rate,
+        )
+    )
+    performance_inference, strategy_differentials, reality_check = _strategy_family_inference(
+        config, common_strategy_returns
+    )
     frontier = _frontier_table(config, mean_returns, covariance, simple_returns.columns)
 
     try:
@@ -740,6 +1135,14 @@ def run_research_pipeline(
     except (ValueError, RuntimeError) as exc:
         volatility_diagnostics = {"garch_error": str(exc)}
 
+    output_root.mkdir(parents=True, exist_ok=True)
+    run_directory = Path(
+        tempfile.mkdtemp(
+            prefix=f".{manifest.run_id}.staging-",
+            dir=output_root,
+        )
+    )
+    figure_directory = run_directory / "figures"
     prices.to_csv(run_directory / "prices.csv")
     analytical_returns.to_csv(run_directory / "returns.csv")
     descriptive.to_csv(run_directory / "descriptive_statistics.csv", index_label="asset")
@@ -759,12 +1162,24 @@ def run_research_pipeline(
     pd.DataFrame({name: result.net_returns for name, result in backtests.items()}).to_csv(
         run_directory / "strategy_returns.csv", index_label="date"
     )
+    common_strategy_returns.to_csv(
+        run_directory / "strategy_returns_common.csv", index_label="date"
+    )
+    if not performance_inference.empty:
+        performance_inference.to_csv(run_directory / "performance_inference.csv", index=False)
+    if not strategy_differentials.empty:
+        strategy_differentials.to_csv(
+            run_directory / "strategy_return_differentials.csv", index=False
+        )
 
     write_json(run_directory / "configuration.json", config.to_dict())
     write_json(run_directory / "run_manifest.json", manifest)
     write_json(run_directory / "portfolio_diagnostics.json", optimization_metadata)
     write_json(run_directory / "volatility_diagnostics.json", volatility_diagnostics)
     write_json(run_directory / "backtest_metrics.json", backtest_metrics)
+    write_json(run_directory / "backtest_common_metrics.json", common_backtest_metrics)
+    write_json(run_directory / "comparison_window.json", comparison_window)
+    write_json(run_directory / "reality_check.json", reality_check)
 
     figures = create_research_figures(
         output_directory=figure_directory,
@@ -793,6 +1208,7 @@ def run_research_pipeline(
             if config.features.forecast_horizon != 1
             else (config.model.backtest_model or "disabled by configuration")
         ),
+        "model_target_symbol": config.model.target_symbol or str(prices.columns[0]),
     }
     report_path = render_research_report(
         path=run_directory / "report.md",
@@ -804,24 +1220,38 @@ def run_research_pipeline(
         risk_metrics=risk_metrics,
         model_comparison=model_comparison,
         backtest_metrics=backtest_metrics,
+        common_backtest_metrics=common_backtest_metrics,
+        comparison_window=comparison_window,
+        performance_inference=performance_inference,
+        reality_check=reality_check,
         scenario_results=scenarios,
         factor_results=factors,
         figures=figures,
         backtest_model=config.model.backtest_model,
         model_backtest_enabled=config.features.forecast_horizon == 1,
     )
-    artifact_files = sorted(
-        str(path.relative_to(run_directory)) for path in run_directory.rglob("*") if path.is_file()
+    indexed_payload_files = sorted(
+        path.relative_to(run_directory).as_posix()
+        for path in run_directory.rglob("*")
+        if path.is_file()
     )
-    artifact_files.append("artifact_index.json")
-    artifact_files.sort()
+    checksums = {
+        relative: file_sha256(run_directory / relative) for relative in indexed_payload_files
+    }
+    artifact_files = sorted([*indexed_payload_files, "artifact_index.json"])
     write_json(
         run_directory / "artifact_index.json",
-        {"run_id": manifest.run_id, "files": artifact_files},
+        {
+            "run_id": manifest.run_id,
+            "hash_algorithm": "sha256",
+            "files": artifact_files,
+            "checksums": checksums,
+        },
     )
+    _publish_staged_directory(run_directory, final_run_directory)
     return ResearchRun(
         run_id=manifest.run_id,
-        output_directory=run_directory,
+        output_directory=final_run_directory,
         prices=prices,
         returns=analytical_returns,
         portfolio_weights=weights,
@@ -829,5 +1259,5 @@ def run_research_pipeline(
         risk_metrics=risk_metrics,
         model_comparison=model_comparison,
         backtests=backtests,
-        report_path=report_path,
+        report_path=final_run_directory / report_path.name,
     )

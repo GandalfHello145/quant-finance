@@ -35,8 +35,13 @@ tables, figures, metrics, and a research-style report.
   deterministic training, gradient clipping, and early stopping.
 - **Backtesting** — lagged execution, drift-aware turnover, explicit costs and slippage,
   volatility targeting, exposure controls, benchmarks, and gross-versus-net attribution.
+- **Research inference** — common-window evaluation, stationary-bootstrap uncertainty
+  intervals, and White's Reality Check for a declared strategy family.
 - **Research outputs** — manifests, CSV/JSON results, plots, and a review-oriented Markdown
-  report with linked deterministic figures.
+  report with linked deterministic figures, SHA-256 file integrity, and immutable staged
+  publication.
+- **Interactive review** — an optional Streamlit/Plotly artifact explorer for provenance,
+  performance, inference, risk, models, and data diagnostics.
 - **C++20 numerical component** — reproducible Monte Carlo simulation and Black–Scholes
   analytics with a standalone test target.
 
@@ -74,6 +79,12 @@ artifacts/<run-id>/
 ├── model_comparison.csv
 ├── model_strategy_targets.csv
 ├── backtest_metrics.json
+├── backtest_common_metrics.json
+├── comparison_window.json
+├── strategy_returns_common.csv
+├── performance_inference.csv
+├── strategy_return_differentials.csv
+├── reality_check.json
 ├── report.md
 └── figures/
     ├── prices.png
@@ -257,6 +268,8 @@ a different model set, so comparative claims must state the configured baselines
 The economic model strategy is fixed by `model.backtest_model` before comparison scores are
 read; the pipeline never backtests a winner chosen on those same folds. Forecast horizons
 longer than one period remain statistical studies and are not mapped directly into daily P&L.
+For the implemented one-period economic mapping, `backtest.signal_lag` must equal one; a
+different lag is rejected rather than earning a forecast on the wrong return.
 
 ## Configuration
 
@@ -278,6 +291,7 @@ portfolio:
   minimum_history: 252
 
 model:
+  target_symbol: ALPHA
   models: [naive, ridge, random_forest]
   backtest_model: ridge
   minimum_train_size: 252
@@ -290,6 +304,13 @@ backtest:
   transaction_cost_bps: 5.0
   slippage_bps: 1.0
   target_volatility: 0.15
+
+inference:
+  enabled: true
+  bootstrap_samples: 1000
+  confidence_level: 0.95
+  expected_block_length: 10
+  benchmark: buy_and_hold
 ```
 
 See [configs](configs/) for offline, equity, conservative-allocation, and deep-learning
@@ -302,10 +323,18 @@ qflab demo          Run the complete deterministic offline study
 qflab run           Run an end-to-end study from any YAML configuration
 qflab generate      Generate a validated synthetic price CSV
 qflab validate      Validate a price CSV against the data contract
+qflab dashboard     Launch the interactive artifact explorer
 qflab version       Print package and interpreter versions
 ```
 
 Use `qflab <command> --help` for command-specific arguments.
+
+To explore completed runs interactively:
+
+```bash
+python -m pip install -e ".[dashboard]"
+qflab dashboard --artifact-root artifacts
+```
 
 ## Online data
 
@@ -328,8 +357,9 @@ PYTHONPATH=src python examples/deep_learning_forecast.py
 ```
 
 The neural models are deliberately small baselines. They use chronological validation,
-training-fold-only scaling, deterministic seeds where supported, early stopping, and a
-causal mask for the Transformer. They are not presented as superior to linear models.
+training-only scaling, deterministic seeds where supported, early stopping, an untouched
+chronological test partition, and a causal mask for the Transformer. They are not presented as
+superior to linear models.
 
 ## C++20 Monte Carlo engine
 
@@ -343,9 +373,9 @@ ctest --test-dir cpp/build --output-on-failure
 ```
 
 It implements geometric-Brownian-motion terminal sampling, discounted European option
-payoffs, online variance, confidence intervals, and Black–Scholes benchmarks. Python keeps
-a fully tested NumPy fallback so the C++ tool is an enhancement rather than a runtime
-requirement.
+payoffs, online variance, confidence intervals, and Black–Scholes benchmarks. It is an
+independent executable and test target; the Python portfolio-loss Monte Carlo module solves a
+different problem and is not described as an option-pricing fallback.
 
 ## Testing and quality
 
@@ -380,6 +410,7 @@ src/qf_lab/
 ├── backtesting/     Splits, costs, accounting, engine, evaluation
 ├── data/            Sources, validation, cleaning, simulation
 ├── features/        Causal rolling features and forward labels
+├── inference/       Stationary bootstrap and data-snooping diagnostics
 ├── models/          Baselines, scikit-learn and optional PyTorch models
 ├── optimization/    Mean–variance, Sharpe, risk parity and frontiers
 ├── pipelines/       End-to-end orchestration and artifact provenance
@@ -399,7 +430,13 @@ Each run manifest records:
 - Python and package versions;
 - the current Git commit when available;
 - temporal leakage safeguards; and
-- the artifact root, with the exact file inventory in `artifact_index.json`.
+- the artifact root, exact file inventory, and SHA-256 payload digests in
+  `artifact_index.json`.
+
+Artifact bundles are written to a staging directory and published by one atomic rename only
+after all tables, figures, reports, and checksums are complete. A verified directory with the
+same content-derived run ID is retained immutably only when its substantive payload hashes
+also match; a collision or nondeterministic rerun fails closed.
 
 The simulator accepts an explicit `numpy.random.Generator`. Tests do not depend on the
 network, current market prices, wall-clock ordering, or mutable global state.
@@ -426,6 +463,7 @@ any output.
 - [Mathematical methods](docs/mathematical_methods.md)
 - [Backtesting methodology](docs/backtesting.md)
 - [Model validation](docs/model_validation.md)
+- [Research inference](docs/research_inference.md)
 - [Reproducibility](docs/reproducibility.md)
 - [Research report guide](docs/research_report.md)
 
@@ -436,7 +474,7 @@ any output.
   simulation.
 - Point-in-time fundamentals with explicit release timestamps.
 - Multi-period portfolio optimisation and turnover constraints.
-- Bootstrap uncertainty intervals and multiple-testing corrections.
+- Hansen SPA and probability-of-backtest-overfitting sensitivity studies.
 - A paper-trading adapter behind explicit risk and credential boundaries.
 
 ## Contributing and citation

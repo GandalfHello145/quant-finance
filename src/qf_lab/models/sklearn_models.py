@@ -57,7 +57,7 @@ def make_model(
         elif key in {"random_forest", "forest"}:
             estimator = RandomForestRegressor(
                 **(
-                    {"n_estimators": 200, "min_samples_leaf": 5, "n_jobs": -1, "random_state": seed}
+                    {"n_estimators": 200, "min_samples_leaf": 5, "n_jobs": 1, "random_state": seed}
                     | options
                 )
             )
@@ -80,7 +80,7 @@ def make_model(
         elif key in {"random_forest", "forest"}:
             estimator = RandomForestClassifier(
                 **(
-                    {"n_estimators": 200, "min_samples_leaf": 5, "n_jobs": -1, "random_state": seed}
+                    {"n_estimators": 200, "min_samples_leaf": 5, "n_jobs": 1, "random_state": seed}
                     | options
                 )
             )

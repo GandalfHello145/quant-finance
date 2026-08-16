@@ -66,6 +66,66 @@ def _cap_weights(weights: pd.DataFrame, max_weight: float | None) -> pd.DataFram
     return result
 
 
+def _allocate_capped_side(
+    magnitudes: np.ndarray,
+    target: float,
+    cap: float,
+) -> np.ndarray:
+    """Allocate one long or short book proportionally under a per-name cap."""
+
+    result = np.zeros_like(magnitudes, dtype=float)
+    active = magnitudes > 0.0
+    remaining = min(float(target), cap * int(active.sum()))
+    while active.any() and remaining > 1e-15:
+        active_indices = np.flatnonzero(active)
+        active_magnitudes = magnitudes[active]
+        proposal = remaining * active_magnitudes / float(active_magnitudes.sum())
+        capped = proposal >= cap - 1e-15
+        if not capped.any():
+            result[active_indices] = proposal
+            break
+        capped_indices = active_indices[capped]
+        result[capped_indices] = cap
+        remaining -= cap * len(capped_indices)
+        active[capped_indices] = False
+    return result
+
+
+def _market_neutral_weights(
+    raw: pd.DataFrame,
+    *,
+    gross_exposure: float,
+    max_weight: float | None,
+) -> pd.DataFrame:
+    """Build equal-gross long and short books after all score transforms."""
+
+    if not np.isfinite(gross_exposure) or gross_exposure <= 0.0:
+        raise ValueError("gross_exposure must be finite and positive")
+    cap = float("inf") if max_weight is None else float(max_weight)
+    if max_weight is not None and (not np.isfinite(cap) or not 0.0 < cap <= 1.0):
+        raise ValueError("max_weight must lie in (0, 1]")
+    result = pd.DataFrame(0.0, index=raw.index, columns=raw.columns)
+    for time, row in raw.iterrows():
+        values = row.to_numpy(dtype=float)
+        positive = np.maximum(values, 0.0)
+        negative = np.maximum(-values, 0.0)
+        positive_count = int(np.count_nonzero(positive))
+        negative_count = int(np.count_nonzero(negative))
+        if positive_count == 0 or negative_count == 0:
+            continue
+        side_target = gross_exposure / 2.0
+        if np.isfinite(cap):
+            side_target = min(
+                side_target,
+                cap * positive_count,
+                cap * negative_count,
+            )
+        long_book = _allocate_capped_side(positive, side_target, cap)
+        short_book = _allocate_capped_side(negative, side_target, cap)
+        result.loc[time] = long_book - short_book
+    return result
+
+
 def buy_and_hold_weights(
     prices: pd.DataFrame | pd.Series,
     *,
@@ -156,6 +216,8 @@ def prediction_weights(
 
     if threshold < 0.0:
         raise ValueError("threshold cannot be negative")
+    if market_neutral and not long_short:
+        raise ValueError("market_neutral requires long_short=true")
     score = _frame(predictions, "predictions")
     if not np.isfinite(score.to_numpy()).all():
         raise ValueError("predictions must be finite")
@@ -171,6 +233,12 @@ def prediction_weights(
         if not np.isfinite(vol.to_numpy()).all() or (vol <= 0.0).any().any():
             raise ValueError("volatility estimates must be finite and positive")
         raw = raw.div(vol)
+    if market_neutral:
+        return _market_neutral_weights(
+            raw,
+            gross_exposure=gross_exposure,
+            max_weight=max_weight,
+        )
     weights = _normalise_gross(raw, gross_exposure)
     return _cap_weights(weights, max_weight)
 

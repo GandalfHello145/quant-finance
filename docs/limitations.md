@@ -24,6 +24,8 @@ taxes, liquidity needs, or legal constraints.
 - Cornish–Fisher expansions can become unstable in extreme tails.
 - Historical risk cannot represent events absent from the sample.
 - Repeated model search inflates apparent out-of-sample success.
+- Stationary-bootstrap inference assumes an approximately stationary, weakly dependent process;
+  it cannot repair structural breaks or an undisclosed research history.
 
 ## Backtest limitations
 
@@ -34,6 +36,7 @@ taxes, liquidity needs, or legal constraints.
 - A one-bar execution lag removes one common bias but does not make a simulation fully
   point-in-time.
 - Results do not include operational failures, latency, rejected orders, or broker risk.
+- The common-window Reality Check covers only strategies persisted in the current run.
 
 ## Machine-learning limitations
 

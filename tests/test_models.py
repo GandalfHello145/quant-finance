@@ -66,6 +66,14 @@ class SklearnModelTests(unittest.TestCase):
         self.assertTrue((result["train_end"] < result.index).all())
         self.assertFalse(result.index.duplicated().any())
 
+    def test_random_forest_defaults_to_deterministic_single_thread_execution(self) -> None:
+        pipeline = make_model("random_forest", seed=11, params={"n_estimators": 8})
+        forest = pipeline.named_steps["model"]
+        self.assertEqual(forest.n_jobs, 1)
+        first = walk_forward_predictions(pipeline, self.X, self.y, self.splitter)
+        second = walk_forward_predictions(pipeline, self.X, self.y, self.splitter)
+        np.testing.assert_array_equal(first["prediction"], second["prediction"])
+
     def test_later_test_value_does_not_change_earlier_prediction(self) -> None:
         model = make_model("ridge", params={"alpha": 0.01})
         original = walk_forward_predictions(model, self.X, self.y, self.splitter)

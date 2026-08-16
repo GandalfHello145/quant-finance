@@ -28,18 +28,26 @@ dataset = build_return_prediction_dataset(
 )
 X = dataset.features.to_numpy(dtype=np.float32)
 y = dataset.targets.iloc[:, 0].to_numpy(dtype=np.float32)
+if dataset.label_end_times is None:
+    raise RuntimeError("The supervised dataset must expose exact label-end timestamps")
 
-# Fit normalization only on the chronological training prefix.
-cutoff = int(0.8 * len(X))
-mean = np.nanmean(X[:cutoff], axis=0)
-std = np.nanstd(X[:cutoff], axis=0)
+# Reserve a final test prefix that is never used for training or early stopping.
+train_boundary = dataset.features.index[int(0.65 * len(X))]
+test_boundary = dataset.features.index[int(0.80 * len(X))]
+eligible_training_rows = dataset.label_end_times.lt(train_boundary).to_numpy()
+
+# Fit normalization only on rows whose forward labels end before validation starts.
+mean = np.nanmean(X[eligible_training_rows], axis=0)
+std = np.nanstd(X[eligible_training_rows], axis=0)
 std[std == 0.0] = 1.0
 X = (X - mean) / std
 
 batch = SequenceBuilder(sequence_length=32).build(X, y)
-# Purge labels whose forward-return interval reaches the validation boundary.
-train_mask = batch.decision_indices + forecast_horizon < cutoff
-validation_mask = ~train_mask
+decision_times = dataset.features.index[batch.decision_indices]
+label_end_times = dataset.label_end_times.iloc[batch.decision_indices].to_numpy()
+train_mask = label_end_times < train_boundary
+validation_mask = (decision_times >= train_boundary) & (label_end_times < test_boundary)
+test_mask = decision_times >= test_boundary
 
 
 def subset(mask: np.ndarray) -> SequenceBatch:
@@ -54,10 +62,12 @@ def subset(mask: np.ndarray) -> SequenceBatch:
 
 train = subset(train_mask)
 validation = subset(validation_mask)
+test = subset(test_mask)
 model = LSTMForecaster(input_dim=X.shape[1], hidden_dim=32, num_layers=1)
 trainer = TorchTrainer(TrainerConfig(epochs=40, batch_size=64, patience=6, seed=23))
 result = trainer.fit(model, train, validation)
-prediction = trainer.predict(model, validation)
-metrics = regression_metrics(validation.y, prediction)
+prediction = trainer.predict(model, test)
+metrics = regression_metrics(test.y, prediction)
 print(f"epochs={result.epochs_run}, best_validation_loss={result.best_validation_loss:.8g}")
+print(f"test_observations={len(test.y)}")
 print(dict(metrics))

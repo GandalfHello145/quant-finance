@@ -112,6 +112,10 @@ class TargetTests(unittest.TestCase):
         )
         self.assertGreater(len(dataset.features), 100)
         self.assertEqual(dataset.features.index.tolist(), dataset.targets.index.tolist())
+        assert dataset.label_end_times is not None
+        self.assertEqual(dataset.label_end_times.index.tolist(), dataset.features.index.tolist())
+        for timestamp, label_end in dataset.label_end_times.items():
+            self.assertEqual(label_end, prices.index[prices.index.get_loc(timestamp) + 5])
         self.assertFalse(dataset.frame.isna().any().any())
 
     def test_future_price_changes_do_not_change_earlier_features(self) -> None:

@@ -50,6 +50,10 @@ def render_research_report(
     risk_metrics: pd.DataFrame,
     model_comparison: pd.DataFrame,
     backtest_metrics: Mapping[str, Mapping[str, float]],
+    common_backtest_metrics: Mapping[str, Mapping[str, float]],
+    comparison_window: Mapping[str, Any],
+    performance_inference: pd.DataFrame,
+    reality_check: Mapping[str, Any],
     scenario_results: pd.DataFrame,
     factor_results: pd.DataFrame,
     figures: Mapping[str, Path],
@@ -113,8 +117,9 @@ def render_research_report(
         "",
         _markdown_table(factor_results),
         "",
-        "CAPM coefficients are descriptive time-series estimates. They do not imply that the",
-        "factor relation is stable or causal.",
+        "Factor coefficients use the explicitly recorded leave-one-out equal-weight universe",
+        "proxy, not an external market portfolio. They are descriptive time-series estimates",
+        "and do not imply that the relation is stable, causal, or a CAPM test.",
         "",
         "## Portfolio construction",
         "",
@@ -156,7 +161,30 @@ def render_research_report(
         "",
         "## Backtest comparison",
         "",
+        "### Common-window comparison",
+        "",
+        (
+            f"All strategies are rebased to the common window from "
+            f"`{comparison_window.get('common_start', 'unknown')}` through "
+            f"`{comparison_window.get('common_end', 'unknown')}` "
+            f"({comparison_window.get('common_observations', 'unknown')} observations)."
+        ),
+        "The start is the latest first executable target or out-of-sample forecast among",
+        "the compared strategies. This avoids rewarding later-inception strategies for",
+        "uninvested warm-up periods.",
+        "",
+        _markdown_table(_metric_table(common_backtest_metrics)),
+        "",
+        "Currency costs and terminal equity in this table are recomputed from the configured",
+        "initial capital on the common window; they are not copied from the earlier lifecycle",
+        "path.",
+        "",
+        "### Full-lifecycle diagnostics",
+        "",
         _markdown_table(_metric_table(backtest_metrics)),
+        "",
+        "Full-lifecycle rows retain each strategy's own warm-up and inception history and",
+        "therefore should not be used alone to rank strategies with different availability.",
         "",
         f"![Strategy equity]({relative_figures['equity']})",
         "",
@@ -165,12 +193,41 @@ def render_research_report(
         "Net returns include the configured proportional transaction cost and slippage. The",
         "simulation does not model order books, capacity, borrow, taxes, or operational risk.",
         "",
+        "## Statistical uncertainty and data snooping",
+        "",
+        _markdown_table(performance_inference),
+        "",
+        (
+            "Stationary-bootstrap percentile intervals preserve local serial dependence under "
+            "the declared mean block length. They require an approximately stationary, "
+            "weakly dependent process and do not repair a structural break."
+            if not performance_inference.empty
+            else "Dependence-aware performance intervals were disabled for this run."
+        ),
+        "",
+        (
+            f"White's Reality Check compares `{reality_check.get('best_candidate')}` and the "
+            f"other declared candidates with benchmark `{reality_check.get('benchmark')}`. "
+            f"The familywise bootstrap p-value is `{reality_check.get('p_value')}`."
+            if reality_check.get("p_value") is not None
+            else "No multi-strategy Reality Check result was produced."
+        ),
+        "",
+        str(reality_check.get("scope_warning", "")),
+        (
+            "See the repository's [research-inference methodology]"
+            "(https://github.com/GandalfHello145/quant-finance/blob/main/docs/"
+            "research_inference.md) for hypotheses, equations, assumptions, and primary "
+            "references."
+        ),
+        "",
         "## Leakage safeguards",
         "",
         "- Rolling and technical features use strictly prior observations.",
         "- Validation folds are chronological, non-overlapping, and purged by forecast horizon.",
         "- Fold-local pipelines fit imputation and scaling only on training rows.",
         "- Strategy targets are shifted centrally by the backtesting engine.",
+        "- A missing one-period model forecast is an explicit cash target, not a hold signal.",
         "- Covariance used for execution-time volatility targeting excludes the current return.",
         "",
         "## Limitations",
@@ -181,6 +238,8 @@ def render_research_report(
         "- Tail behavior, dependence, market impact, and regime change are only approximated.",
         "- Reusing the reported test interval for further selection spends its out-of-sample",
         "  status.",
+        "- The Reality Check covers only the disclosed strategies in this run; it cannot infer",
+        "  unrecorded prior trials or discretionary research choices.",
         "",
         "## Reproducibility",
         "",

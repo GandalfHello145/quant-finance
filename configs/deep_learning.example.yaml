@@ -37,6 +37,7 @@ portfolio:
 
 model:
   task: regression
+  target_symbol: ALPHA
   models: [naive, ridge, lstm, transformer]
   backtest_model: ridge
   minimum_train_size: 756
@@ -53,6 +54,13 @@ backtest:
   target_volatility: 0.12
   max_leverage: 1.25
   rebalance_frequency: 5
+
+inference:
+  enabled: true
+  bootstrap_samples: 2000
+  confidence_level: 0.95
+  expected_block_length: 20
+  benchmark: buy_and_hold
 
 report:
   title: Deep Sequence Models for Financial Time Series

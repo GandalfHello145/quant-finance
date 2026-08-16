@@ -11,6 +11,8 @@ class ConfigTests(unittest.TestCase):
         config = config_from_mapping({})
         self.assertEqual(config.features.periods_per_year, 252)
         self.assertTrue(config.project.offline)
+        self.assertTrue(config.inference.enabled)
+        self.assertEqual(config.inference.benchmark, "buy_and_hold")
 
     def test_lists_are_normalised_to_tuples(self) -> None:
         config = config_from_mapping({"data": {"symbols": ["A", "B"]}})
@@ -36,6 +38,10 @@ class ConfigTests(unittest.TestCase):
             {"backtest": {"initial_capital": float("nan")}},
             {"backtest": {"target_volatility": float("nan")}},
             {"model": {"random_forest_estimators": 0}},
+            {"model": {"target_symbol": ""}},
+            {"inference": {"bootstrap_samples": 99}},
+            {"inference": {"confidence_level": 1.0}},
+            {"inference": {"expected_block_length": 0.5}},
             {"protfolio": {"method": "equal_weight"}},
         ]
         for mapping in invalid:
@@ -45,6 +51,17 @@ class ConfigTests(unittest.TestCase):
     def test_backtest_model_must_be_predeclared(self) -> None:
         with self.assertRaises(ConfigurationError):
             config_from_mapping({"model": {"models": ["naive"], "backtest_model": "ridge"}})
+
+    def test_one_period_model_backtest_requires_one_period_execution_lag(self) -> None:
+        with self.assertRaisesRegex(ConfigurationError, "signal_lag=1"):
+            config_from_mapping({"backtest": {"signal_lag": 2}})
+        config = config_from_mapping(
+            {
+                "model": {"backtest_model": None},
+                "backtest": {"signal_lag": 2},
+            }
+        )
+        self.assertEqual(config.backtest.signal_lag, 2)
 
     def test_yaml_round_trip(self) -> None:
         with TemporaryDirectory() as directory:

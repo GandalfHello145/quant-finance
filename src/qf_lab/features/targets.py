@@ -20,6 +20,7 @@ class SupervisedDataset:
 
     features: pd.DataFrame
     targets: pd.DataFrame
+    label_end_times: pd.Series | None = None
 
     @property
     def X(self) -> pd.DataFrame:
@@ -69,6 +70,7 @@ def build_supervised_dataset(
     targets: pd.DataFrame,
     *,
     drop_missing: bool = True,
+    label_end_times: pd.Series | None = None,
 ) -> SupervisedDataset:
     """Align features and targets by timestamp without imputing either side."""
 
@@ -82,10 +84,25 @@ def build_supervised_dataset(
         raise ValueError("features and targets have no timestamps in common")
     aligned_features = canonical_features.loc[common_index]
     aligned_targets = canonical_targets.loc[common_index]
+    aligned_label_ends: pd.Series | None = None
+    if label_end_times is not None:
+        if not isinstance(label_end_times, pd.Series):
+            raise TypeError("label_end_times must be a pandas Series")
+        if not label_end_times.index.is_unique:
+            raise ValueError("label_end_times index must be unique")
+        aligned_label_ends = label_end_times.reindex(common_index)
     if drop_missing:
         complete = pd.concat([aligned_features, aligned_targets], axis=1).notna().all(axis=1)
+        if aligned_label_ends is not None:
+            complete &= aligned_label_ends.notna()
         aligned_features = aligned_features.loc[complete]
         aligned_targets = aligned_targets.loc[complete]
+        if aligned_label_ends is not None:
+            aligned_label_ends = aligned_label_ends.loc[complete]
     if aligned_features.empty:
         raise ValueError("no complete supervised observations remain after alignment")
-    return SupervisedDataset(features=aligned_features, targets=aligned_targets)
+    return SupervisedDataset(
+        features=aligned_features,
+        targets=aligned_targets,
+        label_end_times=aligned_label_ends,
+    )
