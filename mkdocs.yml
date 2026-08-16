@@ -44,6 +44,7 @@ nav:
   - Mathematical methods: mathematical_methods.md
   - Backtesting: backtesting.md
   - Model validation: model_validation.md
+  - Research inference: research_inference.md
   - Reproducibility: reproducibility.md
   - Research report: research_report.md
   - Limitations: limitations.md

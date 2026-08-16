@@ -67,6 +67,34 @@ class StrategyTests(unittest.TestCase):
         class_weights = PredictionWeightStrategy(max_weight=0.6).generate(predictions, volatility)
         pd.testing.assert_frame_equal(weights, class_weights)
 
+    def test_market_neutral_prediction_weights_remain_neutral_after_cap(self) -> None:
+        predictions = pd.DataFrame(
+            [[10.0, 1.0, -2.0]],
+            index=[self.index[0]],
+            columns=["A", "B", "C"],
+        )
+        weights = prediction_weights(
+            predictions,
+            market_neutral=True,
+            max_weight=0.4,
+            gross_exposure=1.0,
+        )
+        self.assertAlmostEqual(float(weights.iloc[0].sum()), 0.0, places=12)
+        self.assertLessEqual(float(weights.iloc[0].abs().max()), 0.4 + 1e-12)
+        self.assertAlmostEqual(float(weights.iloc[0].abs().sum()), 0.8, places=12)
+
+    def test_market_neutral_requires_long_short_weights(self) -> None:
+        predictions = pd.DataFrame([[1.0, -1.0]], columns=["A", "B"])
+        with self.assertRaisesRegex(ValueError, "long_short"):
+            prediction_weights(predictions, market_neutral=True, long_short=False)
+
+    def test_market_neutral_validates_exposure_and_cap(self) -> None:
+        predictions = pd.DataFrame([[1.0, -1.0]], columns=["A", "B"])
+        with self.assertRaisesRegex(ValueError, "gross_exposure"):
+            prediction_weights(predictions, market_neutral=True, gross_exposure=0.0)
+        with self.assertRaisesRegex(ValueError, "max_weight"):
+            prediction_weights(predictions, market_neutral=True, max_weight=1.1)
+
     def test_volatility_target_is_prefix_invariant(self) -> None:
         rng = np.random.default_rng(4)
         returns = pd.DataFrame(

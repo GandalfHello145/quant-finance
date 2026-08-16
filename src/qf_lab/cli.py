@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import argparse
+import os
 import platform
+import subprocess
 import sys
 from collections.abc import Sequence
 from pathlib import Path
@@ -73,6 +75,22 @@ def build_parser() -> argparse.ArgumentParser:
         default="raise",
     )
 
+    dashboard = subparsers.add_parser(
+        "dashboard",
+        help="Launch the interactive research-artifact explorer.",
+    )
+    dashboard.add_argument(
+        "--artifact-root",
+        type=Path,
+        default=Path.cwd() / "artifacts",
+        help="Directory containing content-addressed research runs.",
+    )
+    dashboard.add_argument(
+        "--headless",
+        action="store_true",
+        help="Start Streamlit in headless mode.",
+    )
+
     subparsers.add_parser("version", help="Show package and environment versions.")
     return parser
 
@@ -122,6 +140,17 @@ def _version() -> int:
     return 0
 
 
+def _dashboard(args: argparse.Namespace) -> int:
+    from qf_lab import dashboard as dashboard_module
+
+    environment = os.environ.copy()
+    environment["QFLAB_ARTIFACT_ROOT"] = str(args.artifact_root.resolve())
+    command = [sys.executable, "-m", "streamlit", "run", str(Path(dashboard_module.__file__))]
+    if args.headless:
+        command.append("--server.headless=true")
+    return int(subprocess.call(command, env=environment))
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     """Parse command-line arguments and return a process status code."""
 
@@ -134,6 +163,8 @@ def main(argv: Sequence[str] | None = None) -> int:
             return _generate(args)
         if args.command == "validate":
             return _validate(args)
+        if args.command == "dashboard":
+            return _dashboard(args)
         if args.command == "version":
             return _version()
     except (QFLabError, ValueError, FileNotFoundError, ImportError) as exc:

@@ -32,9 +32,23 @@ tables, model predictions, strategy accounting, figures, and a research report.
   accounting.
 - [Model validation](model_validation.md) describes chronological evaluation and leakage
   tests.
+- [Research inference](research_inference.md) specifies common-window evaluation,
+  stationary-bootstrap intervals, and White's Reality Check.
 - [Reproducibility](reproducibility.md) defines run identity and provenance.
 - [Research report guide](research_report.md) explains how to review generated artifacts.
 - [Limitations](limitations.md) states what the software and its results cannot establish.
+
+## Interactive artifact review
+
+Install the optional dashboard dependencies, run a deterministic study, and launch the
+artifact explorer:
+
+    python -m pip install -e ".[dashboard]"
+    qflab demo
+    qflab dashboard --artifact-root artifacts
+
+The dashboard reads persisted, checksum-verified artifacts. It does not recompute models or
+emit live forecasts.
 
 ## Scope
 

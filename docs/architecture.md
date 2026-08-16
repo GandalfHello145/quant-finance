@@ -53,15 +53,15 @@ Low-level modules do not import orchestration code:
 ```text
 exceptions / configuration / reproducibility
                     ↓
-data → features → analytics / risk / models / optimisation
+data → features → analytics / risk / models / optimisation / inference
                     ↓
           strategies / backtesting
                     ↓
-          reporting / pipelines / CLI
+       reporting / dashboard / pipelines / CLI
 ```
 
-Optional providers and PyTorch are imported lazily. Installing the core package must remain
-sufficient for the offline research run.
+Optional providers, PyTorch, Streamlit, and Plotly are imported lazily. Installing the core
+package must remain sufficient for the offline research run and artifact verification.
 
 ## Temporal convention
 

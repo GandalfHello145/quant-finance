@@ -84,7 +84,8 @@ Sortino, maximum drawdown, turnover, and total costs.
 The core economic backtest uses the model named in `model.backtest_model`, declared before
 the stitched outer-fold scores are inspected. The other model rows are comparisons, not a
 selection rule. Selecting the best row would require a nested validation layer or a new,
-untouched evaluation period.
+untouched evaluation period. A one-period label is economically mapped only with a one-period
+execution lag; incompatible lags fail configuration validation.
 
 ## Leakage tests
 
@@ -114,8 +115,16 @@ Trying many universes, features, horizons, models, seeds, and cost assumptions i
 best observed score even if no model has genuine predictive power. A serious report records
 the search process and treats the final test period as spent after it has informed a decision.
 
-Future work should include block-bootstrap confidence intervals, false-discovery controls, or
-deflated Sharpe-ratio analysis.
+The configured research pipeline now aligns every strategy to one common evaluation window,
+uses stationary-bootstrap percentile intervals for selected performance statistics, and runs
+White's Reality Check on the complete paired candidate-minus-benchmark return matrix. The
+bootstrap uses one shared time-index path across strategy columns and recenters the maximum
+statistic under the joint null.
+
+These safeguards cover only the strategies declared in the current run. They do not recover an
+unrecorded number of earlier trials. Hansen's SPA test, the deflated Sharpe ratio, and the
+probability of backtest overfitting are not currently implemented. See
+[Research inference](research_inference.md) for the exact hypotheses and primary sources.
 
 ## Deep-learning validation
 
@@ -124,6 +133,8 @@ The optional sequence models:
 - build windows ending at the current sample;
 - never cross an asset boundary;
 - use chronological validation for early stopping;
+- reserve a later chronological test partition for final example metrics;
+- fit normalization only on eligible training rows;
 - restore the best validation state;
 - clip gradients;
 - record seeds and device; and

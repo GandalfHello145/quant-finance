@@ -191,6 +191,7 @@ class PortfolioConfig:
 @dataclass(frozen=True, slots=True)
 class ModelConfig:
     task: Literal["regression", "classification"] = "regression"
+    target_symbol: str | None = None
     models: tuple[str, ...] = ("naive", "ridge", "random_forest")
     backtest_model: str | None = "ridge"
     minimum_train_size: int = 252
@@ -203,6 +204,10 @@ class ModelConfig:
 
     def __post_init__(self) -> None:
         _choice("model.task", self.task, {"regression", "classification"})
+        if self.target_symbol is not None and (
+            not isinstance(self.target_symbol, str) or not self.target_symbol.strip()
+        ):
+            raise ConfigurationError("model.target_symbol must be null or a non-empty string")
         if not isinstance(self.models, tuple) or not self.models:
             raise ConfigurationError("model.models must contain at least one model")
         for model in self.models:
@@ -263,6 +268,32 @@ class BacktestConfig:
 
 
 @dataclass(frozen=True, slots=True)
+class InferenceConfig:
+    """Dependence-aware uncertainty and strategy-family test settings."""
+
+    enabled: bool = True
+    bootstrap_samples: int = 1_000
+    confidence_level: float = 0.95
+    expected_block_length: float = 10.0
+    benchmark: str = "buy_and_hold"
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.enabled, bool):
+            raise ConfigurationError("inference.enabled must be true or false")
+        _positive_int("inference.bootstrap_samples", self.bootstrap_samples)
+        if self.bootstrap_samples < 100:
+            raise ConfigurationError("inference.bootstrap_samples must be at least 100")
+        _probability("inference.confidence_level", self.confidence_level)
+        block_length = _finite_number("inference.expected_block_length", self.expected_block_length)
+        if block_length < 1.0:
+            raise ConfigurationError(
+                "inference.expected_block_length must be at least one observation"
+            )
+        if not isinstance(self.benchmark, str) or not self.benchmark.strip():
+            raise ConfigurationError("inference.benchmark must be a non-empty strategy name")
+
+
+@dataclass(frozen=True, slots=True)
 class ReportConfig:
     title: str = "Quantitative Finance Research Report"
 
@@ -280,7 +311,19 @@ class LabConfig:
     portfolio: PortfolioConfig = field(default_factory=PortfolioConfig)
     model: ModelConfig = field(default_factory=ModelConfig)
     backtest: BacktestConfig = field(default_factory=BacktestConfig)
+    inference: InferenceConfig = field(default_factory=InferenceConfig)
     report: ReportConfig = field(default_factory=ReportConfig)
+
+    def __post_init__(self) -> None:
+        if (
+            self.features.forecast_horizon == 1
+            and self.model.backtest_model is not None
+            and self.backtest.signal_lag != 1
+        ):
+            raise ConfigurationError(
+                "A one-period model forecast can only be economically backtested with "
+                "backtest.signal_lag=1; disable model.backtest_model or align the lag"
+            )
 
     def to_dict(self) -> dict[str, Any]:
         """Return a JSON-serialisable configuration dictionary."""
@@ -315,6 +358,7 @@ def config_from_mapping(raw: Mapping[str, Any]) -> LabConfig:
         "portfolio",
         "model",
         "backtest",
+        "inference",
         "report",
     }
     unknown_sections = sorted(set(raw).difference(allowed_sections))
@@ -337,6 +381,7 @@ def config_from_mapping(raw: Mapping[str, Any]) -> LabConfig:
             portfolio=PortfolioConfig(**_section(raw, "portfolio")),
             model=ModelConfig(**model),
             backtest=BacktestConfig(**_section(raw, "backtest")),
+            inference=InferenceConfig(**_section(raw, "inference")),
             report=ReportConfig(**report),
         )
     except TypeError as exc:

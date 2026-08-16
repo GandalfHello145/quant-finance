@@ -105,15 +105,23 @@ optimistic number.
 
 ## Rebalancing
 
-Strategies may emit daily targets while a rebalancing mask permits execution only every
-$k$ periods. Between rebalances, weights drift with returns. Rebalance and forecast-refresh
-frequencies must be read from the configuration used for the run; they are not currently
-duplicated in the generated report summary.
+Strategies may emit complete daily targets or all-missing hold instructions. Between complete
+targets, weights drift with returns. The configured `backtest.rebalance_frequency` currently
+controls only the expanding-window strategic allocator. Trend, mean-reversion, and one-period
+model targets execute whenever those strategy constructors emit a complete row; they do not
+share a general rebalancing mask.
 
 The strategic allocation backtest waits for `portfolio.minimum_history`, estimates weights
 from the expanding return prefix available at that decision timestamp, and repeats the
 estimation only at configured rebalance dates. The full-sample allocation shown in the report
 is a descriptive diagnostic and is never applied retroactively from the first row.
+
+A one-period model target is defined only where an out-of-sample prediction exists. Every other
+row is an explicit zero/cash target. This prevents the final forecast in a fold or run from
+persisting into periods for which the model produced no prediction. Because that label measures
+the return from decision time $t$ to $t+1$, an enabled economic model backtest requires
+`backtest.signal_lag: 1`; other lags are rejected instead of silently moving the forecast to
+the wrong realized return.
 
 ## Volatility targeting
 

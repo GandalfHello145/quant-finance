@@ -17,8 +17,8 @@ The run identifier is the first twelve hexadecimal characters of
 \operatorname{run\_id}
 =
 \operatorname{prefix}_{12}
-\!\left(
-\operatorname{SHA256}\!\left(\operatorname{canonicalJSON}(\mathcal P)\right)
+\left(
+\operatorname{SHA256}\left(\operatorname{canonicalJSON}(\mathcal P)\right)
 \right),
 ```
 
@@ -51,6 +51,10 @@ Simulation accepts an explicit `numpy.random.Generator`. The pipeline calls
 `seed_everything`, which seeds Python, legacy NumPy state, and optional PyTorch state, then
 returns a modern generator.
 
+Core random-forest baselines use a fixed seed and single-threaded fitting by default. This
+avoids last-bit aggregation differences caused by parallel tree scheduling in repeated
+content-addressed runs; callers may override that tradeoff outside the core pipeline.
+
 Setting `PYTHONHASHSEED` inside a running interpreter cannot retroactively change hashes
 already created by that process. For strict process-level determinism, set it before launch:
 
@@ -69,6 +73,29 @@ and hashed because repeating a provider request at a later date may return revis
 
 Generated artifacts are not treated as source code. The report and manifest should be
 regenerated from committed inputs and configuration.
+
+## Artifact integrity and publication
+
+A completed `artifact_index.json` lists every file in the run bundle. Every payload file other
+than the index itself has a streaming SHA-256 digest. `scripts/verify_artifacts.py` checks:
+
+1. the required artifact set;
+2. equality of the actual and indexed inventories;
+3. equality of the manifest and index run identifiers;
+4. equality of the manifest and verified artifact paths; and
+5. every recorded content digest.
+
+The pipeline writes a new run to a hidden staging directory beside the final destination. Only
+after tables, figures, report, manifest, index, and checksums have been produced does it rename
+the staged directory to the content-addressed run path. If a valid completed run with the same
+ID already exists, the pipeline verifies its inventory and checksums, retains it immutably, and
+discards the redundant staging bundle only when all substantive payload hashes also match.
+An invalid collision or divergent rerun is rejected rather than overwritten. Thus a failed
+computation cannot replace a preceding completed bundle with a partially written directory.
+
+The index does not hash itself, since embedding its own digest would be self-referential. Its
+contents are instead checked through the inventory, run identifier, and version-controlled
+verification procedure.
 
 ## Floating-point comparisons
 

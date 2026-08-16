@@ -57,4 +57,14 @@ def build_return_prediction_dataset(
         method=target_method,
         drop_missing=False,
     )
-    return build_supervised_dataset(features, targets, drop_missing=True)
+    # ``forward_return_targets`` returns the canonicalized (UTC) index.  Build
+    # label intervals from that exact index so naive caller timestamps cannot
+    # be silently misaligned during supervised-frame validation.
+    label_end_times = targets.index.to_series(index=targets.index).shift(-horizon)
+    label_end_times.name = "label_end_time"
+    return build_supervised_dataset(
+        features,
+        targets,
+        drop_missing=True,
+        label_end_times=label_end_times,
+    )

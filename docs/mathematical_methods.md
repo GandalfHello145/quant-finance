@@ -722,6 +722,12 @@ normalisation. For a singular positive-semidefinite covariance matrix, the optim
 instead return a zero-volatility portfolio; risk shares are then undefined and the result must
 be treated as a degeneracy rather than as verified risk parity.
 
+The research pipeline applies `portfolio.max_weight` after this unconstrained risk-budgeting
+solve. If that cap changes any weight, the result is explicitly labeled
+`risk_parity_capped_heuristic`, not exact bounded risk parity. Its artifact records the target
+and achieved risk shares and the maximum absolute budget residual. A true constrained
+risk-budgeting solver is not claimed.
+
 ## 9. Performance and drawdown
 
 For periodic portfolio returns $R_t>-1$ and initial wealth $W_0>0$,
