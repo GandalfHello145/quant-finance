@@ -1,134 +1,63 @@
-"""Tests for loss-based risk, volatility models, scenarios, and validation."""
-
-from __future__ import annotations
-
 import unittest
 
 import numpy as np
-from qf_lab.risk import (
-    ewma_variance_path,
-    garch11_filter,
-    gaussian_var_es,
-    historical_expected_shortfall,
-    historical_var,
-    monte_carlo_portfolio_risk,
-    portfolio_gaussian_var_es,
-    scenario_analysis,
-    var_backtest,
-)
-from scipy import stats
+
+from svlab.risk import empirical_var_es, risk_summary
 
 
-class TailRiskTests(unittest.TestCase):
-    def test_historical_es_uses_fractional_quantile_mass(self) -> None:
-        losses = np.array([0.0, 1.0, 2.0, 3.0])
-        self.assertEqual(historical_var(losses, confidence=0.5), 1.0)
-        self.assertEqual(historical_expected_shortfall(losses, confidence=0.5), 2.5)
-        # At q=0.625 the upper tail has mass 1.5/4: max plus half of second max.
-        self.assertAlmostEqual(
-            historical_expected_shortfall(losses, confidence=0.625),
-            (3.0 + 0.5 * 2.0) / 1.5,
-        )
+class EmpiricalRiskTests(unittest.TestCase):
+    def test_partial_boundary_atom_exact_tail_mass(self):
+        # At 62.5% confidence, the tail has 1.5 observations: all of
+        # loss 10 and half of loss 2. ES=(10 + .5*2)/1.5=22/3.
+        var, es = empirical_var_es([0.0, 1.0, 2.0, 10.0], confidence=0.625)
+        self.assertEqual(var, 2.0)
+        self.assertAlmostEqual(es, 22.0 / 3.0)
 
-    def test_gaussian_formulas(self) -> None:
-        confidence = 0.975
-        result = gaussian_var_es(0.1, 2.0, confidence=confidence)
-        z = stats.norm.ppf(confidence)
-        self.assertAlmostEqual(result.var, 0.1 + 2.0 * z)
-        self.assertAlmostEqual(result.es, 0.1 + 2.0 * stats.norm.pdf(z) / (1.0 - confidence))
-        self.assertGreater(result.es, result.var)
+    def test_tied_var_does_not_overweight_boundary_atom(self):
+        # Taking mean(loss >= VaR) would include four observations and
+        # return 4; only 1.5 observations of probability mass belong here.
+        var, es = empirical_var_es([0.0, 1.0, 1.0, 1.0, 13.0], confidence=0.7)
+        self.assertEqual(var, 1.0)
+        self.assertAlmostEqual(es, 9.0)
 
-    def test_portfolio_loss_sign_convention(self) -> None:
-        result = portfolio_gaussian_var_es(
-            [1.0], [0.02], [[0.01]], confidence=0.95, portfolio_value=100.0
-        )
-        self.assertAlmostEqual(result.loss_mean, -2.0)
-        self.assertAlmostEqual(result.loss_volatility, 10.0)
+    def test_integer_tail_and_high_confidence_small_sample(self):
+        losses = np.arange(1.0, 11.0)
+        var, es = empirical_var_es(losses, confidence=0.8)
+        self.assertEqual(var, 8.0)
+        self.assertEqual(es, 9.5)
+        var, es = empirical_var_es(losses, confidence=0.99)
+        self.assertEqual(var, 10.0)
+        self.assertEqual(es, 10.0)
 
+    def test_decimal_quantile_does_not_jump_at_roundoff(self):
+        losses = np.arange(1.0, 101.0)
+        for alpha, expected in ((0.07, 7.0), (0.14, 14.0), (0.28, 28.0)):
+            with self.subTest(alpha=alpha):
+                self.assertEqual(empirical_var_es(losses, alpha)[0], expected)
 
-class VolatilityTests(unittest.TestCase):
-    def test_ewma_path_is_causal_and_matches_recursion(self) -> None:
-        path = ewma_variance_path([1.0, 2.0, 3.0], decay=0.5, initial_variance=4.0)
-        np.testing.assert_allclose(path, [4.0, 2.5, 3.25])
+    def test_loss_sign_and_no_artificial_zero_floor(self):
+        summary = risk_summary([2.0, 3.0, 4.0, 5.0], confidence=0.75)
+        self.assertEqual(summary["value_at_risk"], -3.0)
+        self.assertEqual(summary["expected_shortfall"], -2.0)
+        self.assertEqual(summary["loss_probability"], 0.0)
+        self.assertEqual(summary["mean"], 3.5)
+        self.assertAlmostEqual(summary["rmse"], np.sqrt(13.5))
 
-    def test_garch_filter_matches_hand_recursion(self) -> None:
-        variance = garch11_filter(
-            [0.10, -0.20, 0.05],
-            omega=0.01,
-            alpha=0.10,
-            beta=0.80,
-            initial_variance=0.04,
-        )
-        expected_one = 0.01 + 0.10 * 0.10**2 + 0.80 * 0.04
-        expected_two = 0.01 + 0.10 * (-0.20) ** 2 + 0.80 * expected_one
-        np.testing.assert_allclose(variance, [0.04, expected_one, expected_two])
+    def test_translation_and_positive_homogeneity(self):
+        losses = np.array([-5.0, -1.0, 0.0, 1.0, 8.0])
+        base = np.array(empirical_var_es(losses, 0.7))
+        np.testing.assert_allclose(empirical_var_es(losses + 3.0, 0.7), base + 3.0)
+        np.testing.assert_allclose(empirical_var_es(losses * 2.5, 0.7), base * 2.5)
 
-    def test_nonstationary_garch_is_rejected(self) -> None:
-        with self.assertRaises(ValueError):
-            garch11_filter([0.0, 0.1], omega=0.01, alpha=0.4, beta=0.6)
-
-
-class BacktestAndSimulationTests(unittest.TestCase):
-    def test_var_backtest_counts_strict_violations(self) -> None:
-        result = var_backtest([0.0, 1.0, 2.0, 3.0], [1.0, 1.0, 2.0, 2.0], confidence=0.75)
-        self.assertEqual(result.violations, 1)
-        self.assertEqual(result.expected_violations, 1.0)
-        self.assertAlmostEqual(result.violation_rate, 0.25)
-        self.assertAlmostEqual(result.kupiec.statistic, 0.0)
-
-    def test_scenario_loss_is_negative_profit_and_loss(self) -> None:
-        result = scenario_analysis(
-            [0.6, 0.4], [[-0.10, -0.20], [0.05, -0.01]], portfolio_value=100.0
-        )
-        np.testing.assert_allclose(result.portfolio_returns, [-0.14, 0.026])
-        np.testing.assert_allclose(result.losses, [14.0, -2.6])
-
-    def test_monte_carlo_converges_to_gaussian_result(self) -> None:
-        analytic = portfolio_gaussian_var_es(
-            [0.5, 0.5], [0.0, 0.0], [[0.04, 0.0], [0.0, 0.04]], confidence=0.95
-        )
-        simulation = monte_carlo_portfolio_risk(
-            [0.5, 0.5],
-            [0.0, 0.0],
-            [[0.04, 0.0], [0.0, 0.04]],
-            simulations=50_000,
-            confidence=0.95,
-            rng=np.random.default_rng(12345),
-        )
-        self.assertAlmostEqual(simulation.risk.var, analytic.var, delta=0.01)
-        self.assertAlmostEqual(simulation.risk.es, analytic.es, delta=0.01)
-
-    def test_student_t_monte_carlo_is_reproducible_and_heavy_tailed(self) -> None:
-        normal = monte_carlo_portfolio_risk(
-            [1.0],
-            [0.0],
-            [[0.01]],
-            simulations=30_000,
-            confidence=0.99,
-            rng=np.random.default_rng(91),
-        )
-        student = monte_carlo_portfolio_risk(
-            [1.0],
-            [0.0],
-            [[0.01]],
-            simulations=30_000,
-            confidence=0.99,
-            distribution="student_t",
-            degrees_of_freedom=5.0,
-            rng=np.random.default_rng(91),
-        )
-        repeated = monte_carlo_portfolio_risk(
-            [1.0],
-            [0.0],
-            [[0.01]],
-            simulations=30_000,
-            confidence=0.99,
-            distribution="student_t",
-            degrees_of_freedom=5.0,
-            rng=np.random.default_rng(91),
-        )
-        np.testing.assert_array_equal(student.simulated_returns, repeated.simulated_returns)
-        self.assertGreater(student.risk.expected_shortfall, normal.risk.expected_shortfall)
+    def test_singleton_and_invalid_inputs(self):
+        self.assertEqual(empirical_var_es([4.0], 0.95), (4.0, 4.0))
+        self.assertEqual(risk_summary([-4.0])["std"], 0.0)
+        for values in ([], [1.0, np.nan], [[1.0, 2.0]]):
+            with self.subTest(values=values), self.assertRaises(ValueError):
+                empirical_var_es(values)
+        for alpha in (0.0, 1.0, -0.1, np.nan):
+            with self.subTest(alpha=alpha), self.assertRaises(ValueError):
+                empirical_var_es([1.0], alpha)
 
 
 if __name__ == "__main__":

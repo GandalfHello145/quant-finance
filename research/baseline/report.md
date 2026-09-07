@@ -1,0 +1,96 @@
+# Stochastic Volatility Research Lab — numerical study
+
+This is a reproducible synthetic model experiment. It does not establish empirical predictability or trading profitability.
+
+## Research question
+
+How do time discretization, sampling, quote perturbations and trading costs affect Heston call pricing and hedging?
+
+## Fourier reference and simulation
+
+The Fourier call price is **8.33579149**. Doubling quadrature order changes it by 7.11e-15. This is a refinement check, not a rigorous quadrature error bound.
+
+| Estimator | Price | Standard error | 95% interval |
+|---|---:|---:|---:|
+| plain_mc | 8.291960 | 0.039176 | [8.215177, 8.368743] |
+| antithetic | 8.358114 | 0.027416 | [8.304379, 8.411848] |
+| independent_pilot_control_variate | 8.353338 | 0.021907 | [8.310402, 8.396275] |
+| randomized_sobol | 8.354818 | 0.015670 | [8.321419, 8.388218] |
+
+Intervals describe sampling uncertainty for the discretized scheme. Antithetic intervals use pair means; Sobol intervals use independent scramble means and a Student quantile. Path budgets differ and the control estimator uses additional pilot paths, so this table does not establish equal-cost efficiency.
+
+![Estimator comparison](figures/estimator_comparison.svg)
+
+![Time convergence](figures/time_convergence.svg)
+
+Fixed-allocation MLMC estimates 8.449830 with sampling standard error 0.106813 at 256 finest steps. Its correction statistics are in `mlmc_levels.csv`. No total-error tolerance or convergence order is certified.
+
+## Calibration
+
+Training uses 20 synthetic quotes; 8 quotes at distinct maturities are held out. Training RMSE is 1.61259e-13; holdout RMSE is 3.467e-14. Optimizer success: True.
+
+The quote generator uses higher quadrature order than the fit, but both share the same Heston formula. Recovery is a software consistency check, not independent model validation. `quote_sensitivity.csv` repeats the fit after 2-cent Gaussian quote perturbations, clipped to individual call bounds. Three perturbations illustrate local sensitivity; they are not confidence intervals for parameters.
+
+![Calibration diagnostics](figures/calibration_diagnostics.svg)
+
+## Hedging
+
+Each strategy receives the same Heston premium and uses the same simulated paths. Cash accrues interest between trades. Fees apply to initial stock acquisition, rebalancing and terminal liquidation. Fixed-volatility Black–Scholes delta and instantaneous-volatility Black–Scholes delta remain incomplete hedges of stochastic variance risk.
+
+| Strategy | Fee (bps) | Steps between trades | Mean P&L | RMSE | 95% loss ES |
+|---|---:|---:|---:|---:|---:|
+| bs | 0 | 1 | -0.01471 | 2.36863 | 6.30431 |
+| bs | 0 | 4 | -0.02082 | 2.49126 | 6.64257 |
+| bs | 0 | 16 | -0.01824 | 2.95534 | 7.98546 |
+| bs | 0 | 64 | 0.00782 | 4.13789 | 11.89103 |
+| bs | 5 | 1 | -0.30294 | 2.43985 | 6.79334 |
+| bs | 5 | 4 | -0.19754 | 2.51925 | 6.91078 |
+| bs | 5 | 16 | -0.13739 | 2.96322 | 8.13404 |
+| bs | 5 | 64 | -0.07814 | 4.13740 | 11.97122 |
+| bs | 10 | 1 | -0.59117 | 2.54609 | 7.28677 |
+| bs | 10 | 4 | -0.37425 | 2.56024 | 7.18031 |
+| bs | 10 | 16 | -0.25655 | 2.97619 | 8.28337 |
+| bs | 10 | 64 | -0.16409 | 4.13882 | 12.05183 |
+| bs | 20 | 1 | -1.16762 | 2.84673 | 8.28504 |
+| bs | 20 | 4 | -0.72768 | 2.67869 | 7.72336 |
+| bs | 20 | 16 | -0.49486 | 3.01708 | 8.58529 |
+| bs | 20 | 64 | -0.33599 | 4.14740 | 12.21399 |
+| instantaneous_vol | 0 | 1 | -0.01361 | 2.59209 | 6.46506 |
+| instantaneous_vol | 0 | 4 | -0.02557 | 2.72651 | 6.82882 |
+| instantaneous_vol | 0 | 16 | -0.02177 | 3.20050 | 8.22952 |
+| instantaneous_vol | 0 | 64 | -0.00630 | 4.40592 | 12.54848 |
+| instantaneous_vol | 5 | 1 | -0.35450 | 2.58198 | 6.69143 |
+| instantaneous_vol | 5 | 4 | -0.22794 | 2.71464 | 6.96655 |
+| instantaneous_vol | 5 | 16 | -0.15242 | 3.19164 | 8.32642 |
+| instantaneous_vol | 5 | 64 | -0.09810 | 4.39987 | 12.61931 |
+| instantaneous_vol | 10 | 1 | -0.69540 | 2.62235 | 6.92841 |
+| instantaneous_vol | 10 | 4 | -0.43031 | 2.71943 | 7.10651 |
+| instantaneous_vol | 10 | 16 | -0.28307 | 3.18858 | 8.42456 |
+| instantaneous_vol | 10 | 64 | -0.18991 | 4.39589 | 12.69024 |
+| instantaneous_vol | 20 | 1 | -1.37719 | 2.84323 | 7.43452 |
+| instantaneous_vol | 20 | 4 | -0.83505 | 2.77830 | 7.39604 |
+| instantaneous_vol | 20 | 16 | -0.54437 | 3.19990 | 8.62353 |
+| instantaneous_vol | 20 | 64 | -0.37352 | 4.39414 | 12.83251 |
+
+![Hedging risk](figures/hedging_risk.svg)
+
+## Surface and sample paths
+
+![Volatility surface](figures/volatility_surface.svg)
+
+![Heston paths](figures/heston_paths.svg)
+
+## Interpretation limits
+
+- All paths use the risk-neutral measure. Real-world hedging loss frequencies require a separately estimated physical measure.
+- Full truncation preserves nonnegative diffusion coefficients, while its raw auxiliary variance can be negative. The plotted effective variance is its positive part.
+- Finite-step bias remains in Monte Carlo and hedge experiments; narrower sampling intervals do not remove it.
+- Synthetic quotes generated by the fitted model do not test misspecification against real market data.
+- Volatility stress is sensitivity analysis, not a probability-weighted forecast.
+- This run does not claim an adaptive MLMC tolerance, superior trading performance, or a new scientific result.
+
+## Reproduction
+
+`configuration.json` contains every study setting. `manifest.json` contains source, configuration and artifact SHA-256 hashes plus runtime versions. The CSV files preserve surface values, convergence, calibration residuals, MLMC corrections and every hedging P&L observation.
+
+From the repository root, run `python -m svlab run --config <this-directory>/configuration.json --output <new-directory>` after installation. Verify with `svlab verify <this-directory>`. For derivations and primary research sources, see `docs/theory.md`, `docs/hedging.md` and `docs/references.md` in the repository.

@@ -1,115 +1,83 @@
-# Architecture
+# Architecture and reproducibility
 
-## Purpose
+The package separates model definitions, numerical estimators and economic
+accounting so that each can be validated independently.
 
-Quant Finance Lab separates data, estimators, decisions, execution, and reporting. This
-separation is essential in financial research because an apparently small timing ambiguity
-can turn a valid historical experiment into a look-ahead-biased one.
+| Module | Responsibility | Independent checks |
+|---|---|---|
+| `models.py` | Admissible Heston parameters and deterministic variance moments | Boundary and integrated-variance limits |
+| `pricing.py` | Black–Scholes, implied volatility, Heston characteristic function, Fourier inversion | Riccati ODE integration, put–call parity, adaptive quadrature, analytic limits |
+| `simulation.py` | Raw full-truncation variance and positive log-stock paths | Exact constant-volatility path identity, conditional moments |
+| `estimators.py` | MC, antithetic, pilot control and randomized Sobol | Manually computed independent-unit variances and pilot/production split |
+| `mlmc.py` | Fine/coarse Brownian coupling and telescoping estimators | Explicit aggregation of both Brownian drivers, level-zero identity |
+| `calibration.py` | Weighted multistart nonlinear least squares | Held-out quote isolation, synthetic recovery, rank-deficient quote design |
+| `hedging.py` | Cash account, delta inventory, trade fees, final payoff | Hand-calculated financing and liquidation, future-data independence |
+| `risk.py` | Empirical loss quantiles and expected shortfall | Fractional tail atom and translation/scaling identities |
+| `experiments.py` | Fixed research protocol and CSV/JSON outputs | Complete offline execution |
+| `provenance.py` | Named RNG streams and SHA-256 inventories | Stream independence from execution order and tamper detection |
+| `cpp/` | Independent C++20 simulation implementation | Analytic benchmark and statistical Python/C++ agreement |
 
-The default architecture is a batch research pipeline:
+## Runtime contract
 
-```mermaid
-flowchart TD
-    A["Source adapter"] --> B["Data contract"]
-    B --> C["Returns and features"]
-    C --> D["Statistical models"]
-    C --> E["Risk estimators"]
-    D --> F["Signals"]
-    E --> G["Position sizing"]
-    F --> H["Backtest"]
-    G --> H
-    H --> I["Artifacts and report"]
-```
+Python 3.11 or later, NumPy, SciPy and Matplotlib run the full study. No market
+API, broker connection, GPU, database or network access is needed after
+installation. The C++ component uses only the C++20 standard library. Notebooks
+add an optional Jupyter environment and are also verified by the supplied
+plain-Python cell runner.
 
-## Component boundaries
+The JSON configuration is strict: missing keys, unknown keys, invalid seeds,
+odd antithetic path counts, invalid model parameters and negative trading fees
+fail before simulation. Individual kernels also validate their own inputs.
+The source checkout and installed `svlab` entrypoint use the same code.
 
-| Component | Receives | Produces | Must not do |
-|---|---|---|---|
-| Data source | request/configuration | price frame | train models |
-| Validator | untrusted frame | contract-compliant frame | silently repair invalid prices |
-| Feature builder | historical values | causal feature frame | read future observations |
-| Model | train features/labels | forecasts | convert forecasts to fills |
-| Optimiser | means/covariance/constraints | target weights | pretend targets were executed |
-| Strategy | observations/forecasts | target weights | calculate performance |
-| Backtester | returns/targets/cost model | accounting result | refit a predictive model |
-| Reporter | immutable results | files and figures | change calculations |
+## Randomness and identity
 
-## Internal price representation
+`random_stream(seed, name)` constructs a NumPy `SeedSequence` from the seed and
+SHA-256 digest of a descriptive stream name. Adding another experiment does
+not change existing streams. The experiment runner has no global RNG state.
+Different languages and different generator layouts need not produce the same
+sample paths; cross-language checks compare estimates relative to their
+independent sampling errors.
 
-The core analytical representation is a wide `pandas.DataFrame`:
+A run ID hashes the canonical configuration and Python/C++ numerical source
+inventory. This identifies the study specification, not a universal bitwise
+result across platforms. NumPy/SciPy versions, platform details, reduction
+order, compiler and floating-point arithmetic can affect numerical outputs.
+The manifest records Python package versions and platform information.
 
-- index: unique, monotone increasing `DatetimeIndex`;
-- columns: unique asset identifiers;
-- values: finite, strictly positive adjusted prices.
+The Python package and C++ source hashes identify the numerical implementation
+used even if the Git commit is unavailable or the checkout contains uncommitted
+work. A recorded Git revision is therefore context, not a substitute for the
+source inventory. The committed baseline was generated before its publication
+commit existed; its source hashes are the relevant implementation identifier.
 
-Source adapters may receive long-form OHLCV data. They must select and document the price
-field before returning the core representation. Adjusted and unadjusted prices are never
-combined implicitly.
+`manifest.json` contains SHA-256 checksums of all other files in the run.
+`svlab verify DIRECTORY` detects missing or changed indexed files. It does not
+authenticate a signer, revalidate the mathematics, or detect extra unindexed
+files. Output directories must be new or empty, preventing accidental mixtures
+of different experiments.
 
-## Dependency direction
+## Memory and scaling
 
-Low-level modules do not import orchestration code:
+Plain, antithetic and control MC aggregate moments in blocks. MLMC also streams
+level payoffs and uses memory proportional to block size. Terminal-only
+simulation stores current states; full-path mode stores two arrays of shape
+`(paths, steps + 1)`. Sobol sampling stores one scramble's normal coordinates,
+whose dimension is twice the number of time steps. It is bounded by SciPy's
+Sobol dimension limit and by available memory.
 
-```text
-exceptions / configuration / reproducibility
-                    ↓
-data → features → analytics / risk / models / optimisation
-                    ↓
-          strategies / backtesting
-                    ↓
-          reporting / pipelines / CLI
-```
+The demonstration records complete terminal hedging P&L arrays and a small
+sample of paths. The exact remaining paths can be regenerated from the seed,
+configuration, source and environment. The C++ executable reports elapsed time
+only if explicitly implemented in that executable; the project makes no
+unmeasured acceleration claim.
 
-Optional providers and PyTorch are imported lazily. Installing the core package must remain
-sufficient for the offline research run.
+## Numerical failure versus model validity
 
-## Temporal convention
+An admissible stochastic model can still be numerically difficult. Fourier
+quadrature order and tail handling require refinement for extreme correlation,
+volatility of volatility, short maturity or wing strikes. The reference study
+checks refinement at the reported benchmark; this is not an error theorem over
+the complete parameter domain. A failed optimizer or pricing calculation must
+be inspected rather than converted into an economic claim.
 
-The default daily convention is:
-
-```text
-close at t is observed
-        ↓
-features and targets are updated
-        ↓
-model/strategy decides after close t
-        ↓
-target is shifted by at least one bar
-        ↓
-position earns return at t+1
-```
-
-This convention is centralized in the backtesting engine. Strategy implementations return
-desired targets, not already-shifted realized holdings.
-
-The symbols used for targets, pre-trade weights, and post-trade weights are defined in the
-[notation guide](math_notation.md). The exact event order and accounting identities are given
-in [Backtesting methodology](backtesting.md).
-
-## Error policy
-
-Expected failures at orchestration and data boundaries use the project exception hierarchy:
-
-- `ConfigurationError` for inconsistent YAML;
-- `DataValidationError` (specifically `PriceDataError`) for invalid market data;
-- `OptimizationError` for solver failures after configuration validation; and
-- ordinary `ImportError` for uninstalled optional features.
-
-Low-level numerical functions use standard `ValueError` for invalid shapes, parameters, or
-insufficient observations. Numerical functions reject invalid parameters rather than clipping
-them silently.
-
-## Extending the project
-
-A new estimator should:
-
-1. accept ordinary NumPy/pandas objects and explicit parameters;
-2. validate shapes, indices, units, and probability ranges;
-3. state the sign and annualisation convention;
-4. return a structured result where more than one number is meaningful;
-5. accept an explicit random generator for simulation;
-6. have at least one hand-computed unit test; and
-7. document timing assumptions when used in a strategy.
-
-A new source adapter should return the same validated wide-price contract. Network-dependent
-tests belong in a separate opt-in workflow, never in the deterministic core suite.

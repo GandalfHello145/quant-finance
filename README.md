@@ -1,451 +1,191 @@
-# Quant Finance Lab
+# Stochastic Volatility Research Lab
 
-[![CI](https://github.com/GandalfHello145/quant-finance/actions/workflows/ci.yml/badge.svg)](https://github.com/GandalfHello145/quant-finance/actions/workflows/ci.yml)
-[![CodeQL](https://github.com/GandalfHello145/quant-finance/actions/workflows/codeql.yml/badge.svg)](https://github.com/GandalfHello145/quant-finance/actions/workflows/codeql.yml)
-[![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-3776AB.svg)](https://www.python.org/)
-[![C++20](https://img.shields.io/badge/C%2B%2B-20-00599C.svg)](cpp/)
-[![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
+**Numerical model risk in Heston pricing, calibration and discrete hedging.**
 
-A reproducible research platform for financial time-series analysis, risk modelling,
-portfolio construction, machine learning, deep learning, and leakage-aware backtesting.
+A connected computational research project in Python and C++20, with full
+mathematical derivations, executable notebooks, reproducible simulations and
+primary research sources. The central question is how numerical approximation,
+sampling uncertainty, quote perturbations and transaction costs change the
+conclusions drawn from the same stochastic-volatility model.
 
-This repository is designed as an auditable quantitative-research project rather than a
-collection of disconnected notebooks. Every end-to-end run starts from a versioned YAML
-configuration, enforces an explicit temporal convention, records provenance, and produces
-tables, figures, metrics, and a research-style report.
+**Start with the [executed research report](research/baseline/report.md),
+[mathematical theory](docs/theory.md), or [notebooks](notebooks/).**
 
-> Research and educational software only. It does not provide financial advice, guarantee
-> profitability, or connect to a broker.
+![Synthetic Heston volatility surface](research/baseline/figures/volatility_surface.svg)
 
-## What is implemented
+## What the project implements
 
-- **Market data** — strict price validation, CSV ingestion, optional Yahoo Finance adapter,
-  and a deterministic correlated regime-switching simulator for offline experiments.
-- **Time-series analytics** — arithmetic/log returns, annualisation, rolling statistics,
-  distribution diagnostics, correlations, CAPM and multi-factor least-squares models.
-- **Volatility** — rolling and EWMA estimators plus a constrained Gaussian GARCH(1,1)
-  maximum-likelihood implementation.
-- **Risk** — historical, Gaussian, Cornish–Fisher and Monte Carlo VaR/expected shortfall,
-  drawdown analysis, stress scenarios, and Kupiec/Christoffersen VaR diagnostics.
-- **Portfolio construction** — equal weight, inverse volatility, minimum variance,
-  mean–variance, maximum Sharpe, risk parity, covariance shrinkage, and efficient frontiers.
-- **Machine learning** — naive baselines, Ridge/logistic regression, random forests,
-  fold-local preprocessing, chronological walk-forward prediction, and model comparisons.
-- **Deep learning** — optional PyTorch LSTM and causal Transformer sequence forecasters,
-  deterministic training, gradient clipping, and early stopping.
-- **Backtesting** — lagged execution, drift-aware turnover, explicit costs and slippage,
-  volatility targeting, exposure controls, benchmarks, and gross-versus-net attribution.
-- **Research outputs** — manifests, CSV/JSON results, plots, and a review-oriented Markdown
-  report with linked deterministic figures.
-- **C++20 numerical component** — reproducible Monte Carlo simulation and Black–Scholes
-  analytics with a standalone test target.
+| Component | Implementation | Evidence |
+|---|---|---|
+| Analytic pricing | Black–Scholes calls/puts, delta, vega, implied volatility, deterministic-variance limit | Analytic benchmark, parity, finite-difference Greek checks |
+| Heston pricing | Stable affine characteristic function; Gaussian-controlled Lewis inversion; fixed and adaptive quadrature | Independent Riccati ODE comparison and quadrature refinement |
+| Simulation | Log-stock full-truncation Euler; explicit generators; terminal and full-path modes | Exact constant-variance path identities and moment checks |
+| Variance reduction | Antithetic pairs, independent-pilot stock control, independent scrambled Sobol replicates | Standard errors calculated at the correct independent-unit level |
+| Multilevel Monte Carlo | Coupled fine/coarse Brownian increments and fixed sample allocations | Telescoping, correction variances, and computational work |
+| Calibration | Bounded multistart weighted least squares, held-out contracts, singular-value diagnostics | Synthetic recovery, perturbation study and deliberately deficient quote designs |
+| Hedging | Self-financing cash/stock accounting; fixed and instantaneous-volatility delta; optional Heston delta | Complete initial/rebalance/liquidation costs and pathwise P&L |
+| Tail risk | Empirical loss VaR and exact quantile-integral expected shortfall | Fractional probability mass at the tail boundary |
+| C++20 engine | Standalone Heston antithetic Monte Carlo and JSON CLI | Analytic validation and statistical agreement with Python |
+| Research workflow | Strict configs, named random streams, CSV/JSON, vector plots and manifests | Executed baseline and checksums |
 
-## One-command offline demonstration
+The implementation is an original research-software and numerical-reproduction
+project. It does not claim a new scientific discovery or observed market
+performance. All supplied data are explicitly synthetic.
 
-The default run requires no market-data API and makes no network request.
+## Run the complete study
 
 ```bash
 git clone https://github.com/GandalfHello145/quant-finance.git
 cd quant-finance
 python -m venv .venv
-source .venv/bin/activate            # Windows: .venv\\Scripts\\activate
+source .venv/bin/activate
 python -m pip install -e .
-qflab demo --config configs/demo.yaml
+python -m svlab run --config configs/quick.json --output artifacts/quick
+python -m svlab verify artifacts/quick
 ```
 
-The equivalent source-checkout command is:
+On Windows, activate with `.venv\Scripts\activate`. The installed `svlab`
+command is equivalent to `python -m svlab`. After installation, the study runs
+entirely offline. No API keys or external datasets are needed.
+
+The larger study used for the committed report is:
 
 ```bash
-PYTHONPATH=src python -m qf_lab demo --config configs/demo.yaml
+python -m svlab run --config configs/research.json --output artifacts/research
+python -m svlab verify artifacts/research
 ```
 
-A run creates a content-addressed directory:
+Use a new output directory for each run. The [research configuration](configs/research.json)
+uses 65,536 production paths, 256 pricing steps, convergence grids up to 512
+steps, 16 independent Sobol scrambles, seven MLMC levels, and 8,192 shared
+hedging paths across 32 policy/cost/frequency combinations. It also fits 20
+synthetic training quotes and evaluates eight held-out contracts.
 
-```text
-artifacts/<run-id>/
-├── run_manifest.json
-├── configuration.json
-├── prices.csv
-├── returns.csv
-├── descriptive_statistics.csv
-├── risk_metrics.csv
-├── portfolio_weights.csv
-├── strategic_portfolio_targets.csv
-├── model_comparison.csv
-├── model_strategy_targets.csv
-├── backtest_metrics.json
-├── report.md
-└── figures/
-    ├── prices.png
-    ├── correlation.png
-    ├── drawdown.png
-    ├── return_distribution.png
-    └── equity_curve.png
-```
+To match the baseline's Python dependency versions, install
+`requirements-repro.txt` before `pip install -e . --no-deps`. The baseline
+manifest records its interpreter and platform; a seed alone does not guarantee
+identical floating-point output on every environment.
 
-## Research workflow
+## A mathematical through-line
 
-```mermaid
-flowchart TD
-    A["Validated prices"] --> B["Causal features"]
-    A --> C["Returns and risk"]
-    B --> D["Walk-forward models"]
-    C --> E["Portfolio optimiser"]
-    D --> F["Lagged signals"]
-    E --> G["Target weights"]
-    F --> H["Backtest engine"]
-    G --> H
-    H --> I["Metrics and report"]
-```
-
-The central invariant is that a decision at time $t$ may use only information available by
-$t$. If $w_t$ is a target generated after observing time $t$, the default engine applies it
-no earlier than $t+1$.
-
-The engine uses an explicit row-$t$ accounting convention. Let $R_t$ be the vector of simple
-asset returns, $w_t^-$ the drifted weights immediately before trading, $w_t^+$ the executed
-weights that earn $R_t$, and $C_t$ the proportional cost charged on the trade
-$w_t^+-w_t^-$. With the default one-period lag, a target decided at $t-1$ can first enter
-$w_t^+$. The gross portfolio return is $G_t=(w_t^+)^\top R_t$, and the exact net-return
-convention is
+Under the pricing measure, with time measured in years,
 
 ```math
-1+R_t^{\mathrm{net}}
-=
-(1-C_t)(1+G_t).
+\begin{aligned}
+dS_t &= (r-q)S_t\,dt + \sqrt{v_t}S_t\,dW_t^S,\\
+dv_t &= \kappa(\theta-v_t)\,dt + \xi\sqrt{v_t}\,dW_t^v,\\
+d\langle W^S,W^v\rangle_t &= \rho\,dt.
+\end{aligned}
 ```
 
-Thus transaction costs, slippage, and their interaction with the period return are accounted
-for explicitly rather than subtracted as an after-the-fact approximation. After the return,
-the holdings drift into the next row's pre-trade weights:
+The theory develops the state space and boundary conditions, applies Itô's
+formula to derive the generator and pricing PDE, solves the affine Riccati
+system, derives the half-strip pricing integral, and follows the resulting
+price into simulation, calibration and discrete hedging.
+
+The baseline has $2\kappa\theta/\xi^2=0.64$, so it deliberately includes an
+attainable variance boundary. The continuous variance is nonnegative; the
+full-truncation scheme has a raw auxiliary variance that may be negative and
+uses its positive part in diffusion coefficients.
+
+For an estimator of the finite-grid payoff $P_h$, the distinction between
+sampling uncertainty and numerical bias is explicit:
 
 ```math
-w_{t+1,i}^-
-=
-\frac{w_{t,i}^+(1+R_{t,i})}{1+G_t}.
+\begin{aligned}
+\mathbb E\bigl[(\widehat P_{h,N}-P)^2\bigr]
+&= \frac{\operatorname{Var}(P_h)}{N}
+ + \bigl(\mathbb E[P_h]-P\bigr)^2.
+\end{aligned}
 ```
 
-## Mathematical foundations
+Here $P$ is the continuous-model price and the identity assumes independent
+samples with finite variance. Antithetic and randomized-QMC methods require
+their own independent sampling units, derived in the documentation. Narrower
+sampling intervals do not establish lower discretization bias.
 
-### Returns and volatility
+## Executed experiments
 
-For adjusted price $P_{t,i}>0$, the package distinguishes simple return $R_{t,i}$ from log
-return $r_{t,i}$:
+1. **Pricing and surface:** Fourier reference, quadrature refinement and a
+   three-dimensional implied-volatility surface.
+2. **Sampling:** plain MC, antithetic, pilot control and randomized Sobol at a
+   common time grid, with method-specific uncertainty.
+3. **Discretization and coupling:** time-grid sensitivity and MLMC correction
+   means, variances, sample counts and work.
+4. **Calibration:** clean recovery, held-out maturities, Jacobian singular
+   values and numerical failure diagnostics.
+5. **Perturbation and stress:** quote-noise refits and parameter-stress prices.
+6. **Hedging:** shared-path policy comparisons with financing, proportional
+   fees, full terminal P&L observations and empirical tail risk.
 
-```math
-R_{t,i}
-=
-\frac{P_{t,i}}{P_{t-1,i}}-1,
-\qquad
-r_{t,i}
-=
-\log P_{t,i}-\log P_{t-1,i}.
-```
+Read the [research protocol](docs/research_design.md) for hypotheses,
+experiment settings and interpretation. The [baseline report](research/baseline/report.md)
+contains the computed tables and six vector figures. The
+[machine-readable results](research/baseline/results.json) and
+[manifest](research/baseline/manifest.json) preserve the evidence behind them.
 
-The distinction is maintained throughout the code: simple returns drive portfolio wealth,
-whereas log returns are additive across time and are useful for statistical modelling. The
-Gaussian GARCH(1,1) recursion is
+![Hedging experiment](research/baseline/figures/hedging_risk.svg)
 
-```math
-\sigma_t^2
-=
-\omega+\alpha\varepsilon_{t-1}^2+\beta\sigma_{t-1}^2,
-\qquad
-\omega>0,
-\quad
-\alpha,\beta\geq0,
-\quad
-\alpha+\beta<1.
-```
+## Notebooks
 
-With IID standardized innovations $z_t=\varepsilon_t/\sigma_t\sim\mathcal{N}(0,1)$, the final
-inequality gives a finite unconditional second moment in the fitted model.
+- [01 — Pricing and sampling](notebooks/01_pricing_and_sampling.ipynb): Fourier
+  reference, estimator uncertainty and grid sensitivity.
+- [02 — Calibration and identifiability](notebooks/02_calibration_and_identifiability.ipynb):
+  holdouts, quote perturbations and rank-deficient data.
+- [03 — Multilevel and hedging](notebooks/03_multilevel_and_hedging.ipynb):
+  telescoping corrections, self-financing strategies and fractional-tail ES.
 
-### Tail risk
+The notebooks contain executed text outputs and mathematical exercises. Open
+with Jupyter after `pip install -e '.[notebooks]'`, or reproduce the supplied
+plain-Python cells with `python scripts/execute_notebooks.py`.
 
-Portfolio loss follows the positive-loss convention
-
-```math
-L_t=-w^\top R_t.
-```
-
-For loss distribution function $F_L(\ell)=\Pr(L\leq\ell)$ and confidence level
-$q\in(0,1)$, value at risk and expected shortfall are defined by
-
-```math
-\operatorname{VaR}_q(L)
-=
-\inf\{\ell:F_L(\ell)\geq q\},
-\qquad
-\operatorname{ES}_q(L)
-=
-\frac{1}{1-q}\int_q^1\operatorname{VaR}_u(L)\,du.
-```
-
-The historical estimator handles finite-sample tail mass explicitly. Under a Gaussian loss
-model with mean $\mu_L$ and standard deviation $\sigma_L$, the closed forms are
-
-```math
-\operatorname{VaR}_q(L)
-=
-\mu_L+\sigma_L\Phi^{-1}(q),
-\qquad
-\operatorname{ES}_q(L)
-=
-\mu_L+\sigma_L\frac{\phi(\Phi^{-1}(q))}{1-q}.
-```
-
-Here $\Phi$ and $\phi$ are the standard-normal distribution and density functions. Gaussian
-and historical estimates are reported alongside alternative tail and stress diagnostics;
-none is treated as a complete description of risk.
-
-### Portfolio risk and optimisation
-
-For covariance matrix $\Sigma$, portfolio variance, volatility, and Euler component risk
-contributions are
-
-```math
-\sigma_p^2=w^\top\Sigma w,
-\qquad
-\sigma_p=\sqrt{w^\top\Sigma w},
-\qquad
-\operatorname{RC}_i
-=
-w_i\frac{(\Sigma w)_i}{\sigma_p},
-\qquad
-\sum_i\operatorname{RC}_i=\sigma_p.
-```
-
-The mean–variance portfolio solves the constrained, fully invested problem
-
-```math
-\min_w
-\left\{
-\frac{\gamma}{2}w^\top\Sigma w-\mu^\top w
-\right\},
-\qquad
-\mathbf{1}^\top w=1,
-\qquad
-\gamma>0,
-```
-
-with long-only or user-specified bounds. For a nondegenerate portfolio with $\sigma_p>0$,
-risk parity seeks prescribed risk-budget shares $b_i>0$ satisfying
-$\operatorname{RC}_i/\sigma_p=b_i$ and $\sum_i b_i=1$. Singular covariance inputs can make
-those ratios undefined and require explicit diagnostic review.
-
-The methods and their assumptions are developed in
-[Mathematical methods](docs/mathematical_methods.md).
-
-## Leakage-aware model evaluation
-
-Random train/test splitting is intentionally absent from the time-series workflow. The
-walk-forward evaluator:
-
-1. orders observations chronologically;
-2. leaves an explicit gap between training and testing;
-3. removes training labels whose forecast horizon overlaps the test boundary;
-4. fits imputers and scalers on the current training fold only;
-5. creates predictions only for untouched out-of-sample timestamps; and
-6. passes those predictions through an independently lagged execution layer.
-
-The default model configurations include a naive baseline alongside the advanced estimators.
-Statistical prediction metrics are reported separately from economic backtest metrics;
-training loss is never treated as evidence of profitability. Custom configurations may select
-a different model set, so comparative claims must state the configured baselines explicitly.
-
-The economic model strategy is fixed by `model.backtest_model` before comparison scores are
-read; the pipeline never backtests a winner chosen on those same folds. Forecast horizons
-longer than one period remain statistical studies and are not mapped directly into daily P&L.
-
-## Configuration
-
-The entire experiment is controlled by YAML:
-
-```yaml
-project:
-  seed: 20260714
-  offline: true
-  output_dir: artifacts
-
-data:
-  source: synthetic
-  symbols: [ALPHA, BETA, GAMMA, DELTA]
-  synthetic_observations: 1260
-
-portfolio:
-  method: risk_parity
-  minimum_history: 252
-
-model:
-  models: [naive, ridge, random_forest]
-  backtest_model: ridge
-  minimum_train_size: 252
-  test_size: 21
-  step_size: 21
-  gap: 1
-
-backtest:
-  signal_lag: 1
-  transaction_cost_bps: 5.0
-  slippage_bps: 1.0
-  target_volatility: 0.15
-```
-
-See [configs](configs/) for offline, equity, conservative-allocation, and deep-learning
-examples.
-
-## Commands
-
-```text
-qflab demo          Run the complete deterministic offline study
-qflab run           Run an end-to-end study from any YAML configuration
-qflab generate      Generate a validated synthetic price CSV
-qflab validate      Validate a price CSV against the data contract
-qflab version       Print package and interpreter versions
-```
-
-Use `qflab <command> --help` for command-specific arguments.
-
-## Online data
-
-Online downloads are optional and isolated from the deterministic test suite:
+## Validation and C++
 
 ```bash
-python -m pip install -e ".[data]"
-qflab run --config configs/equity_analysis.example.yaml
+python -m unittest discover -s tests -v
+make -C cpp all test
+./cpp/build/heston_mc --paths 200000 --steps 256 --seed 42
 ```
 
-Downloaded data are provider-dependent and may contain survivorship, revision, timezone,
-corporate-action, or licensing limitations. The project never silently switches from an
-adjusted-price series to an unadjusted one.
+Tests check independent numerical methods and accounting identities rather
+than relying only on stored outputs. CI runs the Python suite and complete
+quick study on Python 3.11–3.13, plus standalone C++ tests.
+See [C++ mathematics and build instructions](docs/cpp.md).
 
-## Optional deep-learning experiment
+## Documentation and sources
 
-```bash
-python -m pip install -e ".[deep]"
-PYTHONPATH=src python examples/deep_learning_forecast.py
-```
+- [Mathematical foundations](docs/theory.md): full derivations and
+  theory-to-code/test mapping.
+- [Hedging accounting and tail risk](docs/hedging.md): cash recursion, residual
+  stochastic-volatility risk and exact empirical expected shortfall.
+- [Research design](docs/research_design.md): protocol and interpretation.
+- [Architecture and reproducibility](docs/architecture.md): modules, runtime,
+  random streams, source hashes and numerical limits.
+- [Verified primary bibliography](docs/references.md) and
+  [BibTeX](docs/references.bib).
 
-The neural models are deliberately small baselines. They use chronological validation,
-training-fold-only scaling, deterministic seeds where supported, early stopping, and a
-causal mask for the Transformer. They are not presented as superior to linear models.
+Core sources include [Heston (1993)](https://doi.org/10.1093/rfs/6.2.327),
+[Lord, Koekkoek and van Dijk (2010)](https://doi.org/10.1080/14697680802392496),
+[Giles (2008)](https://doi.org/10.1287/opre.1070.0496),
+[Owen (1997)](https://doi.org/10.1137/S0036142994277468), and
+[Cui, del Baño Rollin and Germano (2017)](https://doi.org/10.1016/j.ejor.2017.05.018).
+The bibliography identifies exactly which methods each source supports.
 
-## C++20 Monte Carlo engine
+## Interpretation limits
 
-The C++ component can be built independently:
+The study uses risk-neutral synthetic paths and synthetic option quotes.
+Physical-measure estimation and real-market validation are separate problems.
+Fourier quadrature can require refinement for extreme parameters; passing
+no-arbitrage bounds is not a certificate of accuracy. Reported Monte Carlo
+intervals exclude discretization bias. MLMC uses fixed allocations and does not
+certify an adaptive total-error tolerance. Stock-only deltas do not eliminate
+independent variance risk. Trading costs are proportional and omit market
+impact and stochastic funding.
 
-```bash
-cmake -S cpp -B cpp/build -DCMAKE_BUILD_TYPE=Release
-cmake --build cpp/build --parallel
-ctest --test-dir cpp/build --output-on-failure
-./cpp/build/qflab_mc --paths 200000 --seed 42
-```
+Version 2 replaces the earlier Quant Finance Lab implementation and its
+`qflab` commands. Previous contents remain accessible in Git history. The
+repository URL is retained; the current project is the stochastic-volatility
+research study described here.
 
-It implements geometric-Brownian-motion terminal sampling, discounted European option
-payoffs, online variance, confidence intervals, and Black–Scholes benchmarks. Python keeps
-a fully tested NumPy fallback so the C++ tool is an enhancement rather than a runtime
-requirement.
+MIT license. See [LICENSE](LICENSE) and [citation metadata](CITATION.cff).
 
-## Testing and quality
-
-```bash
-python -m pip install -e ".[dev]"
-pytest --cov=qf_lab --cov-report=term-missing
-ruff check src tests examples scripts
-ruff format --check src tests examples scripts
-mypy src/qf_lab
-python scripts/check_markdown_math.py
-```
-
-The core suite can also run with the standard library test runner:
-
-```bash
-PYTHONPATH=src python -m unittest discover -s tests -v
-```
-
-High-value tests include hand-computed return/risk examples, covariance PSD checks,
-optimisation constraints, future-shock prefix invariance, fold-local scaling, exact
-transaction-cost accounting, Monte Carlo reproducibility, and the complete offline pipeline.
-
-GitHub Actions run the Python matrix, offline CLI smoke test, package and documentation builds,
-and C++ tests.
-Online-provider tests are not a pull-request merge gate.
-
-## Repository structure
-
-```text
-src/qf_lab/
-├── analytics/       Descriptive, factor, covariance, volatility, performance
-├── backtesting/     Splits, costs, accounting, engine, evaluation
-├── data/            Sources, validation, cleaning, simulation
-├── features/        Causal rolling features and forward labels
-├── models/          Baselines, scikit-learn and optional PyTorch models
-├── optimization/    Mean–variance, Sharpe, risk parity and frontiers
-├── pipelines/       End-to-end orchestration and artifact provenance
-├── reporting/       Tables, figures and research reports
-├── risk/            VaR, expected shortfall, stress and diagnostics
-└── strategies/      Benchmark, momentum, mean reversion and ML signals
-```
-
-## Reproducibility contract
-
-Each run manifest records:
-
-- the canonical configuration hash;
-- the generated or loaded data hash;
-- the executing package-source hash;
-- the random seed and run identifier;
-- Python and package versions;
-- the current Git commit when available;
-- temporal leakage safeguards; and
-- the artifact root, with the exact file inventory in `artifact_index.json`.
-
-The simulator accepts an explicit `numpy.random.Generator`. Tests do not depend on the
-network, current market prices, wall-clock ordering, or mutable global state.
-
-## Limitations
-
-- Synthetic results demonstrate implementation behavior, not market predictability.
-- Historical estimates are sensitive to sample choice and regime change.
-- Gaussian and Cornish–Fisher risk approximations can be unreliable in extreme tails.
-- A backtest does not remove selection bias, multiple testing, survivorship bias, market
-  impact, or the gap between adjusted closing prices and executable quotes.
-- Yahoo-style data are convenient for research but are not a point-in-time institutional
-  feed.
-- The system intentionally does not submit live orders.
-
-See [Model card](MODEL_CARD.md) and [Limitations](docs/limitations.md) before interpreting
-any output.
-
-## Documentation
-
-- [Architecture](docs/architecture.md)
-- [Data contract](docs/data_contract.md)
-- [Mathematical notation](docs/math_notation.md)
-- [Mathematical methods](docs/mathematical_methods.md)
-- [Backtesting methodology](docs/backtesting.md)
-- [Model validation](docs/model_validation.md)
-- [Reproducibility](docs/reproducibility.md)
-- [Research report guide](docs/research_report.md)
-
-## Roadmap
-
-- Probabilistic forecasts with calibrated prediction intervals.
-- Configurable Student-$t$ Monte Carlo in the research pipeline and filtered historical
-  simulation.
-- Point-in-time fundamentals with explicit release timestamps.
-- Multi-period portfolio optimisation and turnover constraints.
-- Bootstrap uncertainty intervals and multiple-testing corrections.
-- A paper-trading adapter behind explicit risk and credential boundaries.
-
-## Contributing and citation
-
-Contributions should include tests, temporal assumptions, and documentation. See
-[CONTRIBUTING.md](CONTRIBUTING.md).
-
-If this project supports academic work, cite the metadata in [CITATION.cff](CITATION.cff).
-
-## License
-
-MIT. See [LICENSE](LICENSE).

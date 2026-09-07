@@ -1,0 +1,112 @@
+{
+  "artifacts": {
+    "calibration_residuals.csv": "9fe73cc95cc1d27eee48875f00cd45c8ecc6ac2f7fb0216024d33c1ce1f5a1ff",
+    "configuration.json": "eba9bdceda91127a0f09703d93f52c06ecc5723e4f66533acd02c218f3e1bc97",
+    "estimators.csv": "ed42f78e64262ac43cdb905a854e29da0045d3cb7e2917a9959b32e34ec004b7",
+    "figures/calibration_diagnostics.svg": "66aadd11aebc022845606d636796c340fb63415f927437bc1a52735e73023bbc",
+    "figures/estimator_comparison.svg": "69a0d04de56f31c5ec0bfef033d1f0bb86a22ca22ee4cf20f97943ddfdeaefb3",
+    "figures/hedging_risk.svg": "5a0fc56b55aeb3d874445cb41581b966dbc2b6b991449a8e8500bf22cf178b66",
+    "figures/heston_paths.svg": "39fcb0ef95b4c1b9dcf9cc43f8351820052235902e855db19c5fe4ecc6a2fb04",
+    "figures/time_convergence.svg": "9bb728614de7667116814cadbb6ad00494601523e5f109cdb7e82ee65ad0ad93",
+    "figures/volatility_surface.svg": "a8ccd09a4a9d2a149c59fa41be3cc2fec6c9d75adbb6b2b1b80bc6cc951aa130",
+    "hedging.csv": "a12d80156a8c2b19c39fc0c6852d23f69e70eb69844002d53dc49d5b3abfc5fa",
+    "hedging_pnl.csv": "7de20ddd18445c144bb6672bc740bf4ba78f8bdd87231704c72629bf11b9a0c9",
+    "holdout_quotes.csv": "9c7c15672efc3663bb8402f4f33851b9536887c7d7a0aad2b5a07519f7145025",
+    "mlmc_levels.csv": "b756087629af9d0e6f0cdb3d9f8afab325cb2ac045f1efe27898ea83de32ce81",
+    "model_stress.csv": "fbdf9b6489c05b27b7f0f34be1c2521454c01dab9c312f603bb107872b4ea011",
+    "quote_sensitivity.csv": "882ed6eef90b7671a527602d6abad58d9d1d3d4af9dfa9241d9de36f39d4db28",
+    "report.md": "1d04f6a14cb17883b39a55f751de80186be8f5be033fdea7134f1df35eb508f4",
+    "results.json": "76743cc6fa21595dc806f621d8ee56e9bb0c68817859e2e96f083115db5536a0",
+    "sample_paths.csv": "cb3ea694ff1300a296f173c06a679860b3a07a74f2ef6868a31388f147309629",
+    "time_convergence.csv": "5d46d76bd81842783422ba10932f83638611eb9e214e4a860c8b50a8f3c736d3",
+    "training_quotes.csv": "e86cc23c2c6e282108792f1a4ec140a2cefb731933a99143ec121264da60d6ef",
+    "volatility_surface.csv": "6907082282621441a2be63e7d7ea1e1ad930cff2f4614a8bf9a19fe9f0ed8026"
+  },
+  "configuration": {
+    "calibration_max_nfev": 200,
+    "calibration_starts": 4,
+    "convergence_steps": [
+      8,
+      16,
+      32,
+      64,
+      128,
+      256,
+      512
+    ],
+    "cost_rates": [
+      0.0,
+      0.0005,
+      0.001,
+      0.002
+    ],
+    "hedge_frequencies": [
+      1,
+      4,
+      16,
+      64
+    ],
+    "hedge_paths": 8192,
+    "hedge_steps": 256,
+    "maturity": 1.0,
+    "mlmc_samples": [
+      65536,
+      32768,
+      16384,
+      8192,
+      4096,
+      2048,
+      1024
+    ],
+    "params": {
+      "kappa": 2.0,
+      "rho": -0.7,
+      "theta": 0.04,
+      "v0": 0.04,
+      "xi": 0.5
+    },
+    "paths": 65536,
+    "rate": 0.02,
+    "seed": 20260907,
+    "sobol_power": 12,
+    "sobol_replicates": 16,
+    "spot": 100.0,
+    "steps": 256,
+    "strike": 100.0
+  },
+  "configuration_sha256": "eba9bdceda91127a0f09703d93f52c06ecc5723e4f66533acd02c218f3e1bc97",
+  "data_kind": "synthetic risk-neutral Heston experiments",
+  "environment": {
+    "git_revision": null,
+    "packages": {
+      "matplotlib": "3.10.8",
+      "numpy": "2.3.5",
+      "scipy": "1.17.0"
+    },
+    "platform": "Linux-6.18.35-x86_64-with-glibc2.39",
+    "python": "3.12.13"
+  },
+  "schema_version": 1,
+  "source_files": {
+    "cpp/include/heston.hpp": "cb45213152593b5d356f6c458cc03dbb846db9d9a56c4980e78e16597a444d90",
+    "cpp/src/main.cpp": "18d7208e9979c45badb4bdf9e50a03334cfe188c75b88a253a79cc944bcfbd77",
+    "cpp/tests/test_heston.cpp": "bc88de2afdbcae7bcec6c293208fef8f43c3d6b020adf036c40658acd2d97b6f",
+    "svlab/__init__.py": "9abe48e37163e9ee905e095abd434f8a940a15a117390bb6569639eb0c8033c0",
+    "svlab/__main__.py": "76fa916e93e0ae1a6c1bb51dcc0bcf289c014e9f760a47165f8a84401ccf41d7",
+    "svlab/calibration.py": "efffd63c8dbd82c958520f3bc6af7be21537ebcfc86a791639d8c92aa9595081",
+    "svlab/cli.py": "f85ede36f8f87d81b3854316dd0bb88197d68bb040a5cd97e14ae2ecfeb60d46",
+    "svlab/config.py": "e1da55032323912b008d739f39ceb64df6c9b8e7476473455459d9a90b261187",
+    "svlab/estimators.py": "9c73030805de53e02d9bbf6872319485c9a2abd4eb71435b62956e02208dfe9e",
+    "svlab/experiments.py": "60a7317fdb62e22d816b5d7fdd89deffdb64c9b6de48d43e6c6fefaa9b3053d1",
+    "svlab/hedging.py": "ea254f1ced563b7132c275f375d8178bd72935a9efa42b5474ec97418f49c354",
+    "svlab/mlmc.py": "e48abb1088c970a9b83f9665569bb2c230f13393da8dfb599951e983d0447f24",
+    "svlab/models.py": "c284a4e876fd8e21e5bb46b51757c9bcf60dbd8da87436a7ba2bc5f922ede0b3",
+    "svlab/plotting.py": "421ef13f9a5645ad336a71bcac5859d8d5df96f4761d9128d708ffef91921a48",
+    "svlab/pricing.py": "59c0cdea0f00261d07562a3568c57cd44a846867d8cb227fafc98263cb673c5f",
+    "svlab/provenance.py": "c353b010ba1c709a615b3a6c12156c24e194ae142c1b975b229a91dab7a84183",
+    "svlab/risk.py": "7a31c2a378170af345e4d5cae855b4ca946b34e2b9e4dbb94b23d58cf8b5ebc1",
+    "svlab/simulation.py": "32442ff682d4b6ecde4a0b1c18d282e552645c2d4231cc0224ea08e2693982a9"
+  },
+  "source_sha256": "0dae131364fde757dfb7ce078594975dee6b4fe08e01dce7347005f99ccd3ce1",
+  "uncertainty": "sampling intervals do not include time-discretization or model bias"
+}

@@ -1,137 +1,26 @@
 [build-system]
-requires = ["setuptools>=77", "wheel"]
+requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "qf-research-lab"
-version = "0.1.0"
-description = "A reproducible research platform for quantitative finance, risk modelling, machine learning, and backtesting."
+name = "stochastic-volatility-lab"
+version = "2.0.0"
+description = "Reproducible numerical research on stochastic-volatility pricing, calibration and hedging"
 readme = "README.md"
 requires-python = ">=3.11"
 license = "MIT"
-authors = [{ name = "Bakir Nahi" }]
-keywords = [
-  "quantitative-finance",
-  "financial-time-series",
-  "risk-management",
-  "portfolio-optimization",
-  "backtesting",
-  "machine-learning",
-  "deep-learning",
-]
-classifiers = [
-  "Development Status :: 3 - Alpha",
-  "Intended Audience :: Financial and Insurance Industry",
-  "Intended Audience :: Science/Research",
-  "Programming Language :: Python :: 3",
-  "Programming Language :: Python :: 3.11",
-  "Programming Language :: Python :: 3.12",
-  "Topic :: Office/Business :: Financial :: Investment",
-  "Topic :: Scientific/Engineering :: Artificial Intelligence",
-]
-dependencies = [
-  "numpy>=1.26,<3",
-  "pandas>=2.1,<3",
-  "scipy>=1.11,<2",
-  "scikit-learn>=1.4,<2",
-  "matplotlib>=3.8,<4",
-  "PyYAML>=6.0,<7",
-]
+authors = [{name = "Bakir Nahi"}]
+dependencies = ["numpy>=1.26,<3", "scipy>=1.12,<2", "matplotlib>=3.8,<4"]
 
 [project.optional-dependencies]
-data = ["yfinance>=0.2.40,<1"]
-deep = ["torch>=2.2,<3"]
-dashboard = ["plotly>=5.20,<7", "streamlit>=1.35,<2"]
-docs = ["mkdocs>=1.6,<2", "mkdocs-material>=9.5,<10"]
-notebooks = ["ipykernel>=6.29,<7", "jupyterlab>=4.2,<5", "nbformat>=5.10,<6"]
-dev = [
-  "build>=1.2,<2",
-  "mypy>=1.10,<2",
-  "pre-commit>=3.7,<5",
-  "pytest>=8.2,<9",
-  "pytest-cov>=5,<7",
-  "ruff==0.5.7",
-  "twine>=5,<7",
-  "types-PyYAML>=6",
-]
-all = [
-  "ipykernel>=6.29,<7",
-  "jupyterlab>=4.2,<5",
-  "mkdocs>=1.6,<2",
-  "mkdocs-material>=9.5,<10",
-  "nbformat>=5.10,<6",
-  "plotly>=5.20,<7",
-  "streamlit>=1.35,<2",
-  "torch>=2.2,<3",
-  "yfinance>=0.2.40,<1",
-]
-
-[project.urls]
-Homepage = "https://github.com/GandalfHello145/quant-finance"
-Documentation = "https://github.com/GandalfHello145/quant-finance/tree/main/docs"
-Issues = "https://github.com/GandalfHello145/quant-finance/issues"
-Source = "https://github.com/GandalfHello145/quant-finance"
+notebooks = ["jupyterlab>=4", "nbformat>=5", "nbclient>=0.10"]
+dev = ["build>=1"]
 
 [project.scripts]
-qflab = "qf_lab.cli:main"
+svlab = "svlab.cli:main"
 
-[tool.setuptools]
-package-dir = { "" = "src" }
-
-[tool.setuptools.package-data]
-qf_lab = ["resources/*.yaml"]
+[project.urls]
+Repository = "https://github.com/GandalfHello145/quant-finance"
 
 [tool.setuptools.packages.find]
 where = ["src"]
-
-[tool.pytest.ini_options]
-addopts = "--strict-markers --strict-config -ra"
-testpaths = ["tests"]
-markers = [
-  "integration: tests that exercise more than one subsystem",
-  "slow: computationally expensive tests",
-  "torch: tests requiring the optional PyTorch dependency",
-]
-filterwarnings = [
-  "ignore:The 'generic' unit for NumPy timedelta is deprecated:DeprecationWarning",
-]
-
-[tool.coverage.run]
-branch = true
-source = ["qf_lab"]
-omit = ["src/qf_lab/models/deep.py"]
-
-[tool.coverage.report]
-show_missing = true
-skip_covered = true
-fail_under = 76
-
-[tool.ruff]
-line-length = 100
-target-version = "py311"
-
-[tool.ruff.lint]
-select = ["E", "F", "I", "B", "UP", "SIM", "C4", "RUF"]
-ignore = ["E501"]
-
-[tool.ruff.lint.per-file-ignores]
-"notebooks/*" = ["E402"]
-
-[tool.mypy]
-python_version = "3.11"
-check_untyped_defs = true
-disallow_incomplete_defs = true
-disallow_untyped_defs = true
-ignore_missing_imports = true
-no_implicit_optional = true
-warn_redundant_casts = true
-warn_return_any = false
-warn_unused_ignores = false
-
-[[tool.mypy.overrides]]
-module = ["sklearn.*", "scipy.*", "matplotlib.*", "yfinance.*", "torch.*"]
-ignore_missing_imports = true
-
-[[tool.mypy.overrides]]
-module = ["qf_lab.models.deep"]
-ignore_errors = true

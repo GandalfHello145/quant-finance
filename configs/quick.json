@@ -1,0 +1,21 @@
+{
+  "seed": 20260907,
+  "spot": 100.0,
+  "strike": 100.0,
+  "maturity": 1.0,
+  "rate": 0.02,
+  "params": {"kappa": 2.0, "theta": 0.04, "xi": 0.5, "rho": -0.7, "v0": 0.04},
+  "paths": 8192,
+  "steps": 64,
+  "convergence_steps": [8, 16, 32, 64, 128],
+  "sobol_power": 10,
+  "sobol_replicates": 8,
+  "mlmc_samples": [8192, 4096, 2048, 1024, 512],
+  "calibration_starts": 2,
+  "calibration_max_nfev": 100,
+  "hedge_paths": 2048,
+  "hedge_steps": 128,
+  "hedge_frequencies": [1, 4, 16],
+  "cost_rates": [0.0, 0.001]
+}
+

@@ -1,106 +1,111 @@
-#include "qflab/monte_carlo.hpp"
+#include "heston.hpp"
 
-#include <cstdlib>
-#include <exception>
+#include <charconv>
 #include <iomanip>
 #include <iostream>
-#include <limits>
-#include <stdexcept>
 #include <string>
 #include <string_view>
 
 namespace {
 
-void print_usage() {
-    std::cout
-        << "qflab_mc [--paths N] [--seed N] [--spot X] [--strike X]\n"
-        << "          [--rate X] [--dividend X] [--volatility X] [--maturity X]\n";
+std::uint64_t parse_integer(std::string_view value, const std::string& name) {
+    std::uint64_t result = 0;
+    const auto parsed = std::from_chars(value.data(), value.data() + value.size(), result);
+    if (parsed.ec != std::errc{} || parsed.ptr != value.data() + value.size()) {
+        throw std::invalid_argument(name + " must be an unsigned integer");
+    }
+    return result;
 }
 
-template <typename Number>
-Number parse_number(const char* value);
-
-template <>
-double parse_number<double>(const char* value) {
-    std::size_t consumed{};
-    const double parsed = std::stod(value, &consumed);
-    if (value[consumed] != '\0') {
-        throw std::invalid_argument("invalid floating-point argument");
+double parse_double(const std::string& value, const std::string& name) {
+    std::size_t used = 0;
+    double result;
+    try {
+        result = std::stod(value, &used);
+    } catch (const std::exception&) {
+        throw std::invalid_argument(name + " must be a finite number");
     }
-    return parsed;
+    if (used != value.size()) {
+        throw std::invalid_argument(name + " must be a number without trailing characters");
+    }
+    qfr::require_finite(result, name);
+    return result;
 }
 
-template <>
-std::size_t parse_number<std::size_t>(const char* value) {
-    if (value[0] == '-') {
-        throw std::invalid_argument("integer argument cannot be negative");
-    }
-    std::size_t consumed{};
-    const auto parsed = std::stoull(value, &consumed);
-    if (value[consumed] != '\0') {
-        throw std::invalid_argument("invalid integer argument");
-    }
-    if (parsed > std::numeric_limits<std::size_t>::max()) {
-        throw std::out_of_range("integer argument exceeds platform size limit");
-    }
-    return static_cast<std::size_t>(parsed);
+void help() {
+    std::cout << "Heston European call Monte Carlo (C++20)\n"
+              << "Usage: heston_mc [--paths N] [--steps N] [--seed N]\n"
+              << "                 [--kappa X] [--theta X] [--xi X] [--rho X] [--v0 X]\n"
+              << "                 [--spot X] [--strike X] [--rate X] [--maturity X]\n"
+              << "paths must be even and >=4; standard errors use independent antithetic pairs.\n"
+              << "Defaults: paths=100000 steps=256 seed=20260907 kappa=2 theta=.04\n"
+              << "          xi=.3 rho=-.7 v0=.04 spot=100 strike=100 rate=.03 maturity=1.\n"
+              << "Rates are continuously compounded; maturity is in years; dividend yield is zero.\n";
 }
 
 }  // namespace
 
-int main(int argc, char** argv) {
+int main(int argc, char* argv[]) {
     try {
-        qflab::EuropeanOption option{};
-        qflab::MonteCarloConfig config{};
-
-        for (int index = 1; index < argc; ++index) {
-            const std::string_view argument{argv[index]};
-            if (argument == "--help" || argument == "-h") {
-                print_usage();
-                return EXIT_SUCCESS;
+        qfr::Parameters p;
+        for (int i = 1; i < argc; ++i) {
+            const std::string name = argv[i];
+            if (name == "--help" || name == "-h") {
+                help();
+                return 0;
             }
-            if (index + 1 >= argc) {
-                throw std::invalid_argument("missing value after " + std::string(argument));
+            if (i + 1 >= argc) {
+                throw std::invalid_argument("missing value for " + name);
             }
-            const char* value = argv[++index];
-            if (argument == "--paths") {
-                config.paths = parse_number<std::size_t>(value);
-            } else if (argument == "--seed") {
-                config.seed = parse_number<std::size_t>(value);
-            } else if (argument == "--spot") {
-                option.spot = parse_number<double>(value);
-            } else if (argument == "--strike") {
-                option.strike = parse_number<double>(value);
-            } else if (argument == "--rate") {
-                option.risk_free_rate = parse_number<double>(value);
-            } else if (argument == "--dividend") {
-                option.dividend_yield = parse_number<double>(value);
-            } else if (argument == "--volatility") {
-                option.volatility = parse_number<double>(value);
-            } else if (argument == "--maturity") {
-                option.maturity = parse_number<double>(value);
-            } else {
-                throw std::invalid_argument("unknown argument: " + std::string(argument));
+            const std::string value = argv[++i];
+            if (name == "--paths") p.paths = parse_integer(value, name);
+            else if (name == "--steps") p.steps = parse_integer(value, name);
+            else if (name == "--seed") p.seed = parse_integer(value, name);
+            else if (name == "--kappa") p.kappa = parse_double(value, name);
+            else if (name == "--theta") p.theta = parse_double(value, name);
+            else if (name == "--xi") p.xi = parse_double(value, name);
+            else if (name == "--rho") p.rho = parse_double(value, name);
+            else if (name == "--v0") p.v0 = parse_double(value, name);
+            else if (name == "--spot") p.spot = parse_double(value, name);
+            else if (name == "--strike") p.strike = parse_double(value, name);
+            else if (name == "--rate") p.rate = parse_double(value, name);
+            else if (name == "--maturity") p.maturity = parse_double(value, name);
+            else throw std::invalid_argument("unknown option " + name);
+        }
+        const auto result = qfr::simulate(p);
+        // Evaluate every possibly failing calculation before emitting JSON.
+        const double benchmark = p.xi == 0 ? qfr::deterministic_call(p) : 0.0;
+        for (const double output : {result.price, result.standard_error, result.confidence_low,
+                                    result.confidence_high, result.discounted_stock_mean,
+                                    result.discounted_stock_standard_error}) {
+            if (!std::isfinite(output)) {
+                throw std::runtime_error("nonfinite estimator output; reduce extreme parameters");
             }
         }
-
-        const auto call = qflab::monte_carlo_call(option, config);
-        const auto put = qflab::monte_carlo_put(option, config);
-
-        std::cout << std::fixed << std::setprecision(6);
-        std::cout << "Quant Finance Lab — European option benchmark\n";
-        std::cout << "paths:              " << call.effective_paths << '\n';
-        std::cout << "call Monte Carlo:   " << call.estimate << '\n';
-        std::cout << "call standard error:" << call.standard_error << '\n';
-        std::cout << "call 95% interval:  [" << call.confidence_lower << ", "
-                  << call.confidence_upper << "]\n";
-        std::cout << "call Black-Scholes: " << qflab::black_scholes_call(option) << '\n';
-        std::cout << "put Monte Carlo:    " << put.estimate << '\n';
-        std::cout << "put Black-Scholes:  " << qflab::black_scholes_put(option) << '\n';
-        return EXIT_SUCCESS;
+        std::cout << std::setprecision(17)
+                  << "{\n  \"method\": \"heston_log_full_truncation_euler_antithetic\",\n"
+                  << "  \"paths\": " << p.paths << ",\n"
+                  << "  \"steps\": " << p.steps << ",\n"
+                  << "  \"seed\": " << p.seed << ",\n"
+                  << "  \"independent_pairs\": " << result.independent_pairs << ",\n"
+                  << "  \"price\": " << result.price << ",\n"
+                  << "  \"standard_error\": " << result.standard_error << ",\n"
+                  << "  \"confidence_95\": [" << result.confidence_low << ", "
+                  << result.confidence_high << "],\n"
+                  << "  \"discounted_stock_mean\": " << result.discounted_stock_mean << ",\n"
+                  << "  \"discounted_stock_standard_error\": "
+                  << result.discounted_stock_standard_error << ",\n"
+                  << "  \"parameters\": {\"kappa\": " << p.kappa << ", \"theta\": " << p.theta
+                  << ", \"xi\": " << p.xi << ", \"rho\": " << p.rho << ", \"v0\": " << p.v0
+                  << ", \"spot\": " << p.spot << ", \"strike\": " << p.strike
+                  << ", \"rate\": " << p.rate << ", \"maturity\": " << p.maturity << "},\n"
+                  << "  \"deterministic_variance_exact_call\": ";
+        if (p.xi == 0) std::cout << benchmark;
+        else std::cout << "null";
+        std::cout << "\n}\n";
+        return 0;
     } catch (const std::exception& error) {
         std::cerr << "error: " << error.what() << '\n';
-        print_usage();
-        return EXIT_FAILURE;
+        return 2;
     }
 }

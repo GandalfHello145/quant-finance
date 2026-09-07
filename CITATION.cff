@@ -1,12 +1,11 @@
 cff-version: 1.2.0
-message: "If you use this research software, please cite it using the metadata below."
-title: "Quant Finance Lab: Reproducible Financial Time-Series Research"
+message: "Please cite the repository version and research sources when reusing this software."
+title: "Stochastic Volatility Research Lab"
 type: software
 authors:
   - family-names: Nahi
     given-names: Bakir
-repository-code: "https://github.com/GandalfHello145/quant-finance"
-url: "https://github.com/GandalfHello145/quant-finance"
-version: 0.1.0
-date-released: 2026-07-14
+version: 2.0.0
 license: MIT
+repository-code: "https://github.com/GandalfHello145/quant-finance"
+
