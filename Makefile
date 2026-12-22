@@ -13,7 +13,11 @@ cpp:
 frontier:
 	PYTHONPATH=src python scripts/hedge_frontier.py
 article:
-	cd paper && for pass in 1 2 3; do pdflatex -halt-on-error -interaction=nonstopmode article.tex || exit 1; done
+	cd paper && for doc in article supplement; do \
+		for pass in 1 2 3; do \
+			pdflatex -halt-on-error -interaction=nonstopmode "$$doc.tex" || exit 1; \
+		done; \
+	done
 math-check:
 	python scripts/check_math.py
 

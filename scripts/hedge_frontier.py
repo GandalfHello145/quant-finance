@@ -27,6 +27,24 @@ def switches(diff, limit=20):
                   and abs(diff[1] + 2 * diff[2] * z.real) > 1e-12)
 
 
+def paired_estimates(diff):
+    """Evaluate the paired MSE gap and its pointwise SE at fees and simple roots."""
+    diff = np.asarray(diff, dtype=float)
+    if diff.ndim != 2 or diff.shape[1] != 3 or len(diff) < 2 or not np.isfinite(diff).all():
+        raise ValueError("Expected finite quadratic coefficients for at least two paired paths")
+    mean = diff.mean(axis=0)
+    rows = []
+    for kind, fees in [('fixed', (0, 10, 12, 20)), ('root', switches(mean))]:
+        for fee in fees:
+            values = diff @ [1, fee, fee**2]
+            se = values.std(ddof=1) / np.sqrt(len(values))
+            slope = mean[1] + 2 * mean[2] * fee
+            # Implicit delta method at a simple root, in basis points.
+            root_se = se / abs(slope) if kind == 'root' else None
+            rows.append((kind, fee, values.mean(), se, slope, root_se))
+    return rows
+
+
 def sample(c, stream):
     s, k, t, r = (c[key] for key in ('spot', 'strike', 'maturity', 'rate'))
     p = HestonParams(**c['params'])
@@ -55,20 +73,29 @@ def main():
     fig, panels = plt.subplots(1, 2, figsize=(10, 4), layout='constrained')
     x = np.linspace(0, 20, 201)
     powers = np.array([x**0, x, x**2])
-    with open('paper/frontier.csv', 'w', newline='') as file:
+    with (open('paper/frontier.csv', 'w', newline='') as file,
+          open('paper/paired.csv', 'w', newline='') as paired_file):
         out = csv.writer(file, lineterminator='\n')
         out.writerow(['stream', 'every', 'constant', 'linear', 'quadratic'])
+        paired = csv.writer(paired_file, lineterminator='\n')
+        paired.writerow(['stream', 'kind', 'fee_bp', 'mse_gap', 'paired_se', 'slope', 'root_se_bp'])
         for idx, stream in enumerate(['hedging/paths', 'hedging/replication']):
             curves = sample(c, stream)
             for every, coeff in curves.items():
                 out.writerow([stream, every, *coeff.mean(axis=0)])
             diff = curves[1] - curves[4]
-            roots = switches(diff.mean(axis=0))
+            estimates = paired_estimates(diff)
+            roots = [fee for kind, fee, *_ in estimates if kind == 'root']
             print(stream, roots)
             delta = diff.mean(axis=0) @ powers
             se = (diff @ powers).std(axis=0, ddof=1) / np.sqrt(len(diff))
-            for i in [0, 100, 200]:
-                print(x[i], delta[i], se[i])
+            for row in estimates:
+                paired.writerow([stream, *row])
+                kind, fee, gap, paired_se, slope, root_se = row
+                if kind == 'root':
+                    print(f'Root {fee:.6f} bp, slope {slope:.6f}, delta-method SE {root_se:.6f} bp')
+                else:
+                    print(fee, gap, paired_se)
             if idx == 0:
                 for (every, coeff), color in zip(curves.items(), ['#007970','#c84c21','#4262ae','#784b85']):
                     panels[0].plot(x, np.sqrt(coeff.mean(axis=0) @ powers), lw=2.4,

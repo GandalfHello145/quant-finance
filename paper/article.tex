@@ -1,110 +1,366 @@
 \documentclass[11pt,a4paper]{article}
-\usepackage[margin=24mm,headheight=15pt]{geometry}
-\usepackage{amsmath,amssymb,amsthm,graphicx,booktabs,xcolor,fancyhdr}
-\usepackage[colorlinks,linkcolor=teal,urlcolor=teal]{hyperref}
-\definecolor{ink}{HTML}{15334B}
-\definecolor{sea}{HTML}{007970}
-\pagestyle{fancy}\fancyhf{}
-\fancyhead[L]{\small\color{sea}STOCHASTIC VOLATILITY RESEARCH LAB}
-\fancyhead[R]{\small\color{ink}Numerical finance}
-\fancyfoot[C]{\thepage}
-\setlength\parindent{0pt}
-\setlength\parskip{5pt plus 1pt}
-\setlength\emergencystretch{3em}
-\setcounter{secnumdepth}{0}
-\setcounter{tocdepth}{2}
+\usepackage[margin=30mm,top=27mm,bottom=28mm]{geometry}
+\usepackage{amsmath,amssymb,amsthm,booktabs,tikz}
+\usepackage[hidelinks]{hyperref}
+\hypersetup{pdftitle={Trading costs and the frequency of delta hedging in the Heston model},
+            pdfauthor={Bakir Nahi}}
+\newcommand{\E}{\mathbb E}
+\newcommand{\se}{\operatorname{se}}
+\newcommand{\Var}{\operatorname{Var}}
 \newtheorem{proposition}{Proposition}
-\newcommand{\tightlist}{\setlength{\itemsep}{0pt}\setlength{\parskip}{0pt}}
-\allowdisplaybreaks[2]
+\setlength{\emergencystretch}{1em}
+\setlength{\parindent}{1.4em}
+\setlength{\abovecaptionskip}{7pt}
+\widowpenalty=10000
+\clubpenalty=10000
 \raggedbottom
-\begin{document}
-{\color{sea}\large NUMERICAL FINANCE \quad / \quad RESEARCH ARTICLE}\par
-\vspace{4mm}
-{\color{ink}\huge\bfseries When does frequent hedging pay?\\[3pt]
-\Large Pricing and model risk under Heston dynamics}\par
-\textit{Bakir Nahi \quad|\quad Stochastic Volatility Research Lab}
-\begin{abstract}
-A one-year synthetic at-the-money call has a Fourier price of 8.33579149.
-How often should its writer trade stock if terminal root mean squared
-hedging error is the criterion? We derive an exact fee response for a
-fixed trading policy. In two simulations of 8,192 paths, the ranking of
-one-step and four-step hedges reverses at 10.92 and 12.76 basis points.
-The difference illustrates the sampling sensitivity of a fitted crossover.
-We trace the calculation back to the affine transform, simulation law,
-calibration objective and self-financing account.
-\end{abstract}
-\begin{center}
-\includegraphics[width=\linewidth]{frontier.png}
-\end{center}
-{\small\textbf{Figure 1.} Left, terminal errors for four fixed-volatility
-delta schedules on the baseline paths. Right, a negative difference favors
-trading every step. Dots mark sample roots. Shading gives pointwise normal
-intervals at 95\% for mean differences, conditional on the grid and model.}
-\section{Reading the experiment}
-With no fees the finer hedge tracks spot movements more closely in this
-sample. At 20 basis points, it spends enough on turnover to reverse that
-advantage. The two panels answer different questions. Panel A compares
-absolute errors. Panel B removes much of the common path variation by
-subtracting squared errors within each path before averaging.
 
-The model has $S_0=K=100$, $T=1$, $r=0.02$, $q=0$ and
-$(\kappa,\theta,\xi,\rho,v_0)=(2,0.04,0.5,-0.7,0.04)$.
-The variance boundary is attainable. We use 256 log full-truncation
-steps and a fixed Black--Scholes volatility implied by the initial Heston
-premium. A grid step is $1/256$ year. No calendar convention is assumed.
-\clearpage
-\section{A paired comparison with financing}
-\begin{proposition}[Fee response]
-Fix a path and positions independent of the fee. Write $u_j$ for trade
-times, including entry and liquidation, and $\Delta\delta_j$ for the
-change in shares. For a one-way fee of $b$ basis points define
-\[
- D=10^{-4}\sum_j e^{r(T-u_j)}S_{u_j}|\Delta\delta_j|.
-\]
-If $X$ is terminal profit without costs, the empirical mean squared
-hedge error on $n$ paths is
-\begin{equation}
- M(b)=\overline{X^2}-2b\,\overline{XD}+b^2\overline{D^2},
- \qquad \overline{Z}=n^{-1}\sum_{i=1}^n Z_i .
+\title{Trading costs and the frequency of delta hedging\\
+in the Heston model}
+\author{Bakir Nahi}
+\date{}
+
+\begin{document}
+\maketitle
+\begin{abstract}
+We compare two delta hedges for a one-year European call under Heston
+dynamics. One allows 256 trading dates before expiry, the other 64.
+At a fee of 12 basis points the more frequent hedge has the smaller
+mean squared error in one simulation and the larger error in another.
+For a fixed trading rule the difference in mean squared errors is a
+quadratic in the fee. Its positive root estimates the cost at which
+the two schedules are equally accurate. In two independent samples of
+8,192 paths we obtain 10.92 and 12.76 basis points, with estimated
+standard errors of 1.30 and 1.26 basis points, respectively.
+\end{abstract}
+
+\section{The hedge}
+
+A writer sells a one-year European call for 8.33579. The stock price and
+the strike are both 100. The writer buys enough shares to match the
+Black--Scholes delta of the call and finances the shortfall by borrowing.
+At each subsequent trade the writer updates the stock price and time to
+expiry in the delta formula, holding the implied volatility fixed at
+its initial value of 18.5161\%.
+
+Divide the year into 256 equal intervals. The first hedge trades at the
+start of every interval and the second at the start of every fourth
+interval, beginning with the same initial purchase. Both positions
+are liquidated at expiry. On the same set of simulated stock paths,
+free trading gives root mean squared errors of 2.369 and 2.491 per call,
+respectively. A charge of 12 basis points on each purchase and sale
+reverses the order. The errors rise to 2.597 and 2.580.
+
+The difference at 12 basis points is only 0.017 per call. Repeating the
+experiment on a fresh set of paths changes its sign. We use the dependence
+between the two hedges on each path to estimate the sampling error in
+the fee at which their ranking reverses.
+
+We generate stock prices under the pricing measure of Heston~\cite{heston},
+with no dividends. For the stock price \(S\) and its instantaneous variance
+\(v\), the equations are
+\begin{equation}\label{eq:heston}
+\begin{aligned}
+ dS_t &= rS_t\,dt+S_t\sqrt{v_t}\,dW_t^S,\\
+ dv_t &= \kappa(\theta-v_t)\,dt+\xi\sqrt{v_t}\,dW_t^v,
+ \qquad d\langle W^S,W^v\rangle_t = \rho\,dt .
+\end{aligned}
+\end{equation}
+We take \(r=0.02\), \(\kappa=2\), \(\theta=v_0=0.04\), \(\xi=0.5\) and
+\(\rho=-0.7\). The premium is the Fourier price under~\eqref{eq:heston}.
+Inverting the Black--Scholes formula at this premium gives the volatility
+used in both hedges. The simulated variance changes over the life of
+the option, whereas the volatility in the delta formula remains constant.
+Consequently the more frequent hedge can still incur an error even
+when trading is free.
+
+\section{The effect of a fee on terminal wealth}
+
+Write \(t_0=0<t_1<\cdots<t_m=T\) for the trading dates of one schedule,
+including liquidation, and put \(S_j=S_{t_j}\). The holding after the trade
+at \(t_j<T\) is
+\begin{equation}\label{eq:shares}
+ \delta_j=\Phi\!\left(
+ \frac{\log(S_j/K)+(r+\sigma^2/2)(T-t_j)}
+      {\sigma\sqrt{T-t_j}}\right),
+\end{equation}
+where \(\Phi\) is the standard normal distribution function and
+\(\sigma\) is the initial implied volatility. Set \(\delta_{-1}=\delta_m=0\)
+and \(q_j=\delta_j-\delta_{j-1}\). A fee of \(b\) basis points on each
+purchase or sale costs \(10^{-4}bS_j|q_j|\).
+
+Let \(B_j(b)\) denote cash immediately after trade \(j\). Borrowing and
+lending take place at the same rate \(r\). If the premium is \(C_0\),
+self-financing gives
+\begin{align}
+ B_0(b)&=C_0-S_0q_0-10^{-4}b S_0|q_0|,\notag\\
+ B_j(b)&=e^{r(t_j-t_{j-1})} B_{j-1}(b)-S_jq_j-10^{-4}b S_j|q_j|,
+ \quad 1\leq j\leq m. \label{eq:account}
+\end{align}
+All shares have been sold by \(t_m\). The writer's terminal profit is
+\(\Pi(b)=B_m(b)-(S_m-K)^+\). We measure the hedging error relative to
+zero terminal profit, in units of currency at expiry.
+
+\begin{proposition}\label{prop:fee}
+Suppose the trades \(q_j\) on a given path are the same for every fee.
+Let \(X=\Pi(0)\) and let \(D\) be the terminal cost of one basis point,
+\begin{equation}\label{eq:drag}
+ D=10^{-4}\sum_{j=0}^{m} e^{r(T-t_j)} S_j |q_j|.
+\end{equation}
+Then \(\Pi(b)=X-bD\). On a sample of \(n\) paths the mean squared error is
+\begin{equation}\label{eq:quadratic}
+ \widehat M(b)=\overline{X^2}-2b\,\overline{XD}+b^2\overline{D^2},
+ \qquad \overline U=\frac1n\sum_{i=1}^{n}U_i .
 \end{equation}
 \end{proposition}
+
 \begin{proof}
-At entry the cash deficit equals the first fee. Each later deficit is
-the accrued previous deficit plus the current fee, since the stock
-payments cancel. Iterating through liquidation yields $bD$. Subtracting
-the same option payoff leaves $X-bD$. Squaring and averaging gives (1).
-In particular $M''(b)=2\overline{D^2}\geq0$. The linear term can have
-either sign, so a pathwise reduction in profit need not increase RMSE.
-\end{proof}
-For schedules 1 and 4 let $Z_i(b)=(X_{1i}-bD_{1i})^2-(X_{4i}-bD_{4i})^2$.
-The square root is increasing, so the rankings change at sign-changing
-roots of $\overline Z$. On the baseline paths we obtain
+Put \(A_j=B_j(0)-B_j(b)\). Subtracting the cash balances cancels the
+stock payments, since both accounts trade the same \(q_j\). After
+discounting to time zero, \eqref{eq:account} gives
 \[
- \overline Z(b)\simeq -0.595948+0.0285133 b+0.00238539 b^2 .
+ e^{-rt_j}A_j-e^{-rt_{j-1}}A_{j-1}
+       =10^{-4}b e^{-rt_j} S_j|q_j|.
 \]
-For coefficients $a_0,a_1,a_2$ in ascending order, the positive root here
-is $-2a_0/(a_1+\sqrt{a_1^2-4a_2a_0})$. The other root is negative
-because $a_0/a_2<0$. These signs also hold in the replication.
-\begin{center}
-\begin{tabular}{rrrrr}
+Summing over \(j=1,\ldots,m\) and adding \(A_0=10^{-4}b S_0|q_0|\)
+gives \(A_m=bD\). The option payoff cancels on subtraction. Squaring
+\(X_i-bD_i\) and averaging proves~\eqref{eq:quadratic}.
+\end{proof}
+
+The financing factor in~\eqref{eq:drag} matters even when two trades have
+identical notionals. A unit paid at inception reduces terminal cash by
+\(e^{0.02}\) units. A unit paid at liquidation reduces it by one.
+
+\section{The break-even fee}
+
+Index a schedule by the number of grid steps between trades. On path \(i\)
+define the paired difference
+\begin{align}
+ Z_i(b)&=(X_{1i}-bD_{1i})^2-(X_{4i}-bD_{4i})^2,\notag\\
+ \widehat g(b)&=\overline{Z(b)}
+     =\widehat M_1(b)-\widehat M_4(b)=a_0+a_1 b+a_2 b^2. \label{eq:gap}
+\end{align}
+A negative value favors trading every step. Taking square roots preserves
+the ordering of the two errors. Table~\ref{tab:coeff} gives the coefficients
+for two independent samples, each of size \(8{,}192\).
+
+\begin{table}[htbp]
+\centering
+\caption{Coefficients of the paired difference. The fee \(b\) is in basis points.}
+\label{tab:coeff}
+\smallskip
+\begin{tabular}{@{}lrrrr@{}}
 \toprule
-&\multicolumn{2}{c}{Baseline}&\multicolumn{2}{c}{Replication}\\
-Fee (bp)& Mean difference & Paired SE & Mean difference & Paired SE\\
+Sample & \(a_0\) & \(a_1\) & \(a_2\) & Positive zero (bp)\\
 \midrule
-0 & $-0.596$ & 0.093 & $-0.763$ & 0.098\\
-10 & $-0.072$ & 0.104 & $-0.231$ & 0.110\\
-20 & 0.928 & 0.120 & 0.782 & 0.127\\
+I  & \(-0.595948\) & 0.0285133 & 0.00238539 & 10.92 \\
+II & \(-0.762511\) & 0.0290275 & 0.00240947 & 12.76 \\
 \bottomrule
 \end{tabular}
-\end{center}
-Here $\mathrm{SE}^2=\sum_i(Z_i-\overline Z)^2/[n(n-1)]$.
-At 10 bp the baseline interval includes zero. The normal approximation
-requires independent paths with finite variance of $Z_i$ and does not
-give a simultaneous band or an interval for the root. Both runs share
-a model and time grid. Neither addresses market validity or grid bias.
-Adaptive policies that change positions with the fee need a new calculation.
+\end{table}
+
+In both samples \(a_0<0\), \(a_1>0\) and \(a_2>0\). Thus \(\widehat g\)
+is strictly increasing for \(b\geq0\), starts below zero and tends to
+infinity. Its unique positive zero is
+\begin{equation}\label{eq:root}
+ \widehat b=\frac{-2a_0}{a_1+\sqrt{a_1^2-4a_0a_2}} .
+\end{equation}
+At 12 basis points the terms in the first sample are
+\[
+ \widehat g(12)=-0.59595+0.34216+0.34350=0.08971
+\]
+up to rounding. Nearly half of the increase from the zero-fee value
+comes from the cross product of profit and financed turnover. Comparing
+the squares of trading costs alone would miss this contribution and
+would still favor the more frequent hedge at this fee.
+
+The second sample gives \(\widehat g(12)=-0.06722\).
+We chose 12 basis points after observing the two roots, to illustrate
+the disagreement between them (Figure~\ref{fig:gap}).
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[x=0.535cm,y=2.2cm,font=\small]
+\foreach \y in {-0.8,-0.4,0.4,0.8}{
+  \draw[black!17] (0,\y)--(20,\y);
+  \node[left] at (0,\y) {\(\y\)};
+}
+\draw[black!60] (0,0)--(20,0);
+\node[left] at (0,0) {\(0\)};
+\draw[thin] (0,1.08)--(0,-.98)--(20,-.98);
+\foreach \x in {0,4,8,12,16,20}{
+ \draw (\x,-.98)--++(0,-.04) node[below] {\(\x\)};
+}
+\node[rotate=90] at (-2.25,0.04) {Difference in mean squared error};
+\node at (10,-1.34) {One-way fee (basis points)};
+\draw[black!50,densely dotted] (12,-.98)--(12,.97);
+\draw[thick,domain=0:20,samples=81]
+ plot (\x,{-0.595948+0.0285133*\x+0.00238539*\x*\x});
+\draw[thick,dashed,domain=0:20,samples=81]
+ plot (\x,{-0.762511+0.0290275*\x+0.00240947*\x*\x});
+\node[right] at (20,.94) {I};
+\node[right] at (20,.76) {II};
+\fill (12,0.08971) circle[radius=1.6pt];
+\draw[fill=white] (12,-.06722) circle[radius=1.6pt];
+\end{tikzpicture}
+\caption{Difference in mean squared error, measured relative to trading
+every fourth step. The dots mark the two estimates at 12 basis points.}
+\label{fig:gap}
+\end{figure}
+
+\section{Sampling uncertainty}
+
+The two squared errors on a path share the stock movements, the terminal
+payoff and the financing rate. Subtracting them before computing a
+standard error retains their covariance. At a fixed fee \(b\), the
+estimated variance of the sample mean is
+\begin{equation}\label{eq:paired}
+ \widehat{\se}\{\widehat g(b)\}^2
+  =\frac{1}{n(n-1)}\sum_{i=1}^n\bigl(Z_i(b)-\widehat g(b)\bigr)^2 .
+\end{equation}
+
+\begin{table}[htbp]
+\centering
+\caption{Paired differences in mean squared error and their standard errors.}
+\label{tab:results}
+\smallskip
+\begin{tabular}{@{}rrrrr@{}}
+\toprule
+&\multicolumn{2}{c}{Sample I}&\multicolumn{2}{c}{Sample II}\\
+\cmidrule(lr){2-3}\cmidrule(l){4-5}
+Fee (bp)& Difference & Standard error & Difference & Standard error\\
+\midrule
+0  & \(-0.596\) & 0.093 & \(-0.763\) & 0.098\\
+10 & \(-0.072\) & 0.104 & \(-0.231\) & 0.110\\
+12 & \( 0.090\) & 0.107 & \(-0.067\) & 0.113\\
+20 & \( 0.928\) & 0.120 & \( 0.782\) & 0.127\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+At zero and at 20 basis points, both samples yield differences larger
+than six standard errors in magnitude. At 12 basis points neither
+difference reaches one standard error (Table~\ref{tab:results}).
+
+To quantify the uncertainty in the fee itself, let \(g(b)=\E[Z_i(b)]\)
+under the simulation law on the fixed grid. Suppose that \(g\) has an
+interior zero \(b_*\) with \(g'(b_*)\ne0\). The three sample coefficients
+converge to their expectations by the law of large numbers. The simple
+zero therefore has a consistent local continuation \(\widehat b\).
+For a point \(\widetilde b\) between \(b_*\) and \(\widehat b\),
+the mean value theorem gives
+\[
+ 0=\widehat g(\widehat b)
+  =\widehat g(b_*)+\widehat g'(\widetilde b)(\widehat b-b_*).
+\]
+Since \(\widehat g'(\widetilde b)\) converges in probability to \(g'(b_*)\),
+the central limit theorem yields
+\begin{equation}\label{eq:delta}
+ \sqrt n(\widehat b-b_*)\ \xrightarrow{d}\
+ \mathcal N\!\left(0,\frac{\Var[Z_i(b_*)]}{g'(b_*)^2}\right).
+\end{equation}
+The appendix verifies the moment condition for this simulation.
+Substituting the sample root in~\eqref{eq:paired} gives the estimate
+\[
+ \widehat{\se}(\widehat b)=
+ \frac{\widehat{\se}\{\widehat g(\widehat b)\}}
+      {|a_1+2a_2\widehat b|}.
+\]
+Although \(\widehat g(\widehat b)=0\), the individual differences
+\(Z_i(\widehat b)\) vary across paths. Their dispersion gives standard
+errors of \(0.10517/0.08062\simeq1.30\) basis points in sample I and
+\(0.11407/0.09051\simeq1.26\) in sample II. By independence the standard
+error of the difference is \(\sqrt{1.30^2+1.26^2}\simeq1.81\) basis
+points. The observed shift of 1.84 basis points is about one standard
+error. At 12 basis points the simulation does not resolve which schedule
+has lower expected squared error.
+
+\section{Squared error and trading losses}
+
+A smaller squared error can accompany a lower profit on every path.
+For example, consider the schedule that trades every 64 steps in sample I.
+Equation~\eqref{eq:quadratic} becomes
+\[
+ \widehat M_{64}(b)=17.12217-0.00240043 b+0.000316958 b^2
+\]
+to the precision shown. This curve has its minimum at about 3.79 basis
+points. Since \(\overline{XD}>0\), a small fee reduces squared gains
+by more than it increases squared losses in aggregate. The writer still
+retains more cash on every path with free trading.
+
+These estimates apply to a fixed trading rule. If a fee changes the
+trades themselves, \(X\) and \(D\) can vary with \(b\). The standard
+errors measure sampling variation on the specified grid. They exclude
+discretization error and uncertainty about the model parameters.
+
 \clearpage
-\tableofcontents
-\clearpage
-\input{foundations}
+\appendix
+\section{Simulation and moment conditions}\label{app:grid}
+
+We compute the initial call price by Fourier inversion on the line
+\(\operatorname{Im}u=-1/2\), following Lewis~\cite{lewis}, with a Gaussian
+control and 512 quadrature nodes. The paths use the full-truncation
+scheme of Lord, Koekkoek and van Dijk~\cite{lord} with a log stock update.
+Here \(h=1/256\), \(V_j\) denotes the raw variance on the simulation grid,
+and \(U_j=\max(V_j,0)\). For independent standard normal pairs
+\((\varepsilon_j,\eta_j)\), set
+\(G_j=\rho\varepsilon_j+\sqrt{1-\rho^2}\eta_j\). Then
+\begin{align}
+ V_{j+1}&=V_j+\kappa(\theta-U_j)h+\xi\sqrt{hU_j}\,\varepsilon_j,
+ \label{eq:v}\\
+ S_{(j+1)h}&=S_{jh}\exp\!\left((r-U_j/2)h+\sqrt{hU_j}\,G_j\right).
+ \label{eq:s}
+\end{align}
+In particular the raw variance on the right of~\eqref{eq:v} is retained
+when it is negative. The boundary matters here because
+\(2\kappa\theta/\xi^2=0.64\).
+
+To justify the central limit theorem in~\eqref{eq:delta}, fix \(a>0\). From \(e^{a x^+}\leq1+e^{ax}\), the
+Gaussian moment generating function and \(V_j\leq U_j\),
+\begin{align*}
+ \E e^{aU_{j+1}}
+ &\leq 1+ e^{a\kappa\theta h}
+ \E\exp\!\left(aV_j-a\kappa hU_j+\tfrac12a^2\xi^2 hU_j\right)\\
+ &\leq 1+e^{a\kappa\theta h}
+ \E\exp\!\left((a+\tfrac12a^2\xi^2h)U_j\right).
+\end{align*}
+Since \(U_0\) is deterministic, induction gives finiteness for every
+\(a>0\) at each fixed step. Conditioning in~\eqref{eq:s} and applying
+Cauchy--Schwarz, for \(p\geq1\) we obtain
+\begin{align*}
+ \E S_{(j+1)h}^{p}
+ &=e^{prh}\E\!\left[S_{jh}^{p}e^{p(p-1)hU_j/2}\right]\\
+ &\leq e^{prh}\bigl(\E S_{jh}^{2p}\bigr)^{1/2}
+             \bigl(\E e^{p(p-1)hU_j}\bigr)^{1/2}.
+\end{align*}
+Induction over \(j\), with the assertion made for all \(p\geq1\) at once,
+now gives finite stock moments. Because \(0\leq\delta_j\leq1\) and the
+payoff is bounded by \(S_T\), both \(|X|\) and \(D\) are bounded by a
+constant times \(1+\sum_{j=0}^{256}S_{jh}\). Fourth moments thus suffice
+for the finite variance in~\eqref{eq:delta}. The argument gives no bound
+uniform in the grid size.
+
+\paragraph{Computational details.}
+The \href{https://github.com/GandalfHello145/quant-finance}{project repository}
+contains the coefficients, paired estimates and simulation code.
+The seed is \(20260907\). Samples I and II use the streams
+\texttt{hedging/paths} and \texttt{hedging/replication}.
+For each path the program recovers \(D\) as
+\((\Pi(0)-\Pi(20))/20\) and checks the squared profit at 7 basis
+points against a separate cash recursion.
+
+\begin{thebibliography}{9}
+\bibitem{heston} S.~L. Heston (1993).
+\href{https://doi.org/10.1093/rfs/6.2.327}{A closed-form solution for
+options with stochastic volatility with applications to bond and currency
+options}. \emph{Review of Financial Studies} \textbf{6}, 327--343.
+\bibitem{lewis} A.~L. Lewis (2001).
+\href{https://doi.org/10.2139/ssrn.282110}{A simple option formula for
+general jump-diffusion and other exponential L\'evy processes}.
+Working paper, OptionCity.net.
+\bibitem{lord} R.~Lord, R.~Koekkoek and D.~van Dijk (2010).
+\href{https://doi.org/10.1080/14697680802392496}{A comparison of biased
+simulation schemes for stochastic volatility models}.
+\emph{Quantitative Finance} \textbf{10}, 177--194.
+\end{thebibliography}
 \end{document}

@@ -5,7 +5,7 @@ import unittest
 
 import numpy as np
 
-from scripts.hedge_frontier import coefficients, switches
+from scripts.hedge_frontier import coefficients, paired_estimates, switches
 
 
 class FrontierTests(unittest.TestCase):
@@ -21,6 +21,18 @@ class FrontierTests(unittest.TestCase):
         self.assertEqual(switches([0, -20, 1]), [])
         self.assertEqual(switches([0, 0, 0]), [])
         np.testing.assert_allclose(switches([6, -5, 1]), [2, 3])
+
+    def test_paired_gap_and_root_uncertainty(self):
+        # Two paths with mean gap (b-2)(b-4) and deviations ±b.
+        rows = paired_estimates([[8, -5, 1], [8, -7, 1]])
+        self.assertEqual([row[1] for row in rows if row[0] == 'fixed'], [0, 10, 12, 20])
+        np.testing.assert_allclose(rows[2][2:5], [80., 12., 18.])
+        self.assertIsNone(rows[2][-1])
+        # At either root the paired SE is b. Divide by the absolute slope 2.
+        roots = [row[1:] for row in rows if row[0] == 'root']
+        np.testing.assert_allclose(roots, [[2, 0, 2, -2, 1], [4, 0, 4, 2, 2]], atol=1e-12)
+        with self.assertRaises(ValueError):
+            paired_estimates([[1, 0, 0]])
 
     def test_published_comparison(self):
         with Path('paper/frontier.csv').open() as f:

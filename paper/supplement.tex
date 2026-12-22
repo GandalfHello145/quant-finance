@@ -1,0 +1,31 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=24mm]{geometry}
+\usepackage{amsmath,amssymb,amsthm,graphicx,booktabs}
+\usepackage[hidelinks]{hyperref}
+\hypersetup{pdftitle={Mathematical supplement to Trading costs and the frequency of delta hedging in the Heston model},pdfauthor={Bakir Nahi}}
+\setlength\parindent{0pt}
+\setlength\parskip{5pt plus 1pt}
+\setlength\emergencystretch{3em}
+\setcounter{secnumdepth}{0}
+\setcounter{tocdepth}{2}
+\newcommand{\tightlist}{\setlength{\itemsep}{0pt}\setlength{\parskip}{0pt}}
+\allowdisplaybreaks[2]
+\raggedbottom
+\title{Mathematical supplement to\\[5pt]
+\large\itshape Trading costs and the frequency of delta hedging\\
+in the Heston model}
+\author{Bakir Nahi}
+\date{}
+\begin{document}
+\maketitle
+The \href{https://github.com/GandalfHello145/quant-finance/blob/main/paper/article.pdf}{article}
+compares two trading schedules for a call on a stock that pays no dividends.
+Sections 4 and 5 derive the premium used to open the hedge. Section 7
+describes the simulation scheme. Appendix A follows the cash account
+through a sequence of trades. In this supplement \(q\) denotes a dividend
+yield, set to zero in the experiment. The article uses \(q_j\) for the
+signed number of shares traded at date \(t_j\).
+\tableofcontents
+\clearpage
+\input{foundations}
+\end{document}

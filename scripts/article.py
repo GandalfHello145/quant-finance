@@ -1,4 +1,4 @@
-"""Generate the LaTeX companion from the GitHub chapters using Pandoc 3."""
+"""Regenerate foundations.tex for the mathematical supplement with Pandoc 3."""
 import re
 import subprocess
 from pathlib import Path

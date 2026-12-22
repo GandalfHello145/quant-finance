@@ -2,7 +2,7 @@
 
 [![Volatility Lab · Open the interactive Heston research site](lab/cover.svg)](https://heston-volatility-lab.gandalf145.chatgpt.site/)
 
-**[Open the interactive lab](https://heston-volatility-lab.gandalf145.chatgpt.site/)** · [Research article (PDF)](paper/article.pdf) · [LaTeX source](paper/article.tex) · [Notebooks](#notebooks) · [Results](research/baseline/report.md)
+**[Open the interactive lab](https://heston-volatility-lab.gandalf145.chatgpt.site/)** · [Research article (PDF)](paper/article.pdf) · [Mathematical supplement (PDF)](paper/supplement.pdf) · [LaTeX source](paper/article.tex) · [Notebooks](#notebooks) · [Results](research/baseline/report.md)
 
 A reproducible study of pricing, calibration and hedging under Heston dynamics.
 The reference contract is a one-year European call with spot and strike 100,
@@ -34,9 +34,11 @@ The right panel subtracts squared errors within each path before averaging.
 Below zero, trading every step wins. The estimated crossover shifts from
 **10.92 bp** to **12.76 bp** on a fresh sample. A fee of 12 bp falls between
 them. Shading gives pointwise 95% normal intervals for the mean difference.
-The crossover depends on the paths, model, grid and error metric.
+The estimated standard errors of the two crossings are 1.30 and 1.26 bp.
+The 1.84 bp shift is about one standard error of the difference (1.81 bp).
+At 12 bp, neither sample distinguishes the schedules to within one standard error.
 
-[Proof](paper/article.pdf) · [Coefficients](paper/frontier.csv) · [Experiment](scripts/hedge_frontier.py)
+[Proof](paper/article.pdf) · [Coefficients](paper/frontier.csv) · [Paired estimates](paper/paired.csv) · [Experiment](scripts/hedge_frontier.py)
 
 </details>
 
@@ -189,18 +191,26 @@ The standalone lab embeds Latin and Greek font subsets based on [IBM Plex Sans](
 
 ## Reproduce the article
 
-After installing the package, run `make frontier` to redraw the figure
-and regenerate the coefficients. The script compares a direct 7 bp
-simulation against the quadratic on every path. The baseline uses
-`hedging/paths` and the second sample uses `hedging/replication`
-with the same seed and research configuration.
+[Trading costs and the frequency of delta hedging in the Heston model](paper/article.pdf)
+compares two trading schedules on the same simulated paths.
+Run `make frontier` after installing the package to regenerate the
+[quadratic coefficients](paper/frontier.csv), [paired estimates](paper/paired.csv)
+and the two-panel figure above. The program checks the quadratic against
+a direct 7 bp cash calculation on each path. The streams `hedging/paths`
+and `hedging/replication` give samples I and II.
 
-Run `make article` with pdfLaTeX to compile the checked-in sources.
-After editing the theory or financing chapters, run `python scripts/article.py`
-with Pandoc 3 before compiling. Run `make math-check` to compile the formulas
-in GitHub Markdown and notebook prose in isolation. For an online TeX
-editor, upload `article.tex`, `foundations.tex` and `frontier.png` from
-the paper directory and select `article.tex` as the main document.
+At each fitted crossing, `paired_se` is the standard error of the mean
+squared error difference evaluated at that fee. Dividing by the absolute
+slope gives `root_se_bp`, the estimated standard error of the crossing
+in basis points.
+
+Run `make article` to build both PDFs with pdfLaTeX. The main article
+[compiles on its own](paper/article.tex) and draws its figure with TikZ.
+The [mathematical supplement](paper/supplement.pdf) uses
+[supplement.tex](paper/supplement.tex) and [foundations.tex](paper/foundations.tex).
+After editing the theory, financing or reference chapters, regenerate
+`foundations.tex` with `python scripts/article.py` and Pandoc 3.
+Use `make math-check` to check the formulas in GitHub Markdown and notebook prose.
 
 ## Validation and C++
 
