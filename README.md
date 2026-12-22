@@ -1,17 +1,31 @@
 # Stochastic Volatility Research Lab
 
-**Numerical model risk in Heston pricing, calibration and discrete hedging.**
+[Read the 22-page article](paper/article.pdf) · [LaTeX source](paper/article.tex) · [Run the notebooks](notebooks/) · [Baseline report](research/baseline/report.md)
 
-A connected computational research project in Python and C++20, with full
-mathematical derivations, executable notebooks, reproducible simulations and
-primary research sources. The central question is how numerical approximation,
-sampling uncertainty, quote perturbations and transaction costs change the
-conclusions drawn from the same stochastic-volatility model.
+**When does frequent hedging pay?** Consider a writer who sells a one-year
+at-the-money call for 8.33579 and hedges with stock. Trading every step
+reduces the root mean squared terminal error at zero cost. At a one-way
+fee of 20 basis points, trading every fourth step wins in both simulations.
 
-**Start with the [executed research report](research/baseline/report.md),
-[mathematical theory](docs/theory.md), or [notebooks](notebooks/).**
+![Four schedules and the paired differences in squared error across fees](paper/frontier.svg)
 
-![Synthetic Heston volatility surface](research/baseline/figures/volatility_surface.svg)
+The left panel compares fixed-volatility Black–Scholes hedges on 8,192
+synthetic Heston paths. The right panel subtracts squared errors on the
+same path before averaging. Below zero, trading every step wins.
+The fitted crossing moves from **10.92 bp** to **12.76 bp** on a fresh
+stream of 8,192 paths. Shading shows pointwise 95% normal intervals for
+the difference. The crossing depends on this model, grid and error metric.
+
+[Proof and numerical results](paper/article.pdf) · [Curve coefficients](paper/frontier.csv) · [Experiment code](scripts/hedge_frontier.py)
+
+## Follow the calculation
+
+| Question | Derivation | Evidence |
+|---|---|---|
+| What is the option worth? | [Affine transform and Fourier inversion](docs/theory.md) | [Synthetic volatility surface](research/baseline/figures/volatility_surface.svg) |
+| Is the error from sampling or stepping through time? | [Simulation and sampling notebook](notebooks/01_pricing_and_sampling.ipynb) | [Time refinement](research/baseline/figures/time_convergence.svg) |
+| Can prices identify the parameters? | [Calibration notebook](notebooks/02_calibration_and_identifiability.ipynb) | [Noisy quote fits](research/baseline/quote_sensitivity.csv) |
+| How do fees reach terminal wealth? | [Worked cash account](docs/hedging.md) | [Trading costs and tail losses](research/baseline/figures/hedging_risk.svg) |
 
 ## What the project implements
 
@@ -83,23 +97,23 @@ formula to derive the generator and pricing PDE, solves the affine Riccati
 system, derives the half-strip pricing integral, and follows the resulting
 price into simulation, calibration and discrete hedging.
 
-The baseline has $2\kappa\theta/\xi^2=0.64$, so it deliberately includes an
+The baseline has $`2\kappa\theta/\xi^2=0.64`$, so it deliberately includes an
 attainable variance boundary. The continuous variance is nonnegative; the
 full-truncation scheme has a raw auxiliary variance that may be negative and
 uses its positive part in diffusion coefficients.
 
-For an estimator of the finite-grid payoff $P_h$, the distinction between
+For an estimator of the finite-grid payoff $`P_h`$, the distinction between
 sampling uncertainty and numerical bias is explicit:
 
 ```math
 \begin{aligned}
-\mathbb E\bigl[(\widehat P_{h,N}-P)^2\bigr]
+\mathbb{E}\bigl[(\widehat P_{h,N}-P)^2\bigr]
 &= \frac{\operatorname{Var}(P_h)}{N}
- + \bigl(\mathbb E[P_h]-P\bigr)^2.
+ + \bigl(\mathbb{E}[P_h]-P\bigr)^2.
 \end{aligned}
 ```
 
-Here $P$ is the continuous-model price and the identity assumes independent
+Here $`P`$ is the continuous-model price and the identity assumes independent
 samples with finite variance. Antithetic and randomized-QMC methods require
 their own independent sampling units, derived in the documentation. Narrower
 sampling intervals do not establish lower discretization bias.
@@ -138,6 +152,21 @@ contains the computed tables and six vector figures. The
 The notebooks contain executed text outputs and mathematical exercises. Open
 with Jupyter after `pip install -e '.[notebooks]'`, or reproduce the supplied
 plain-Python cells with `python scripts/execute_notebooks.py`.
+
+## Reproduce the article
+
+After installing the package, run `make frontier` to redraw the figure
+and regenerate the coefficients. The script compares a direct 7 bp
+simulation against the quadratic on every path. The baseline uses
+`hedging/paths` and the second sample uses `hedging/replication`
+with the same seed and research configuration.
+
+Run `make article` with pdfLaTeX to compile the checked-in sources.
+After editing the theory or financing chapters, run `python scripts/article.py`
+with Pandoc 3 before compiling. Run `make math-check` to compile the formulas
+in GitHub Markdown and notebook prose in isolation. For an online TeX
+editor, upload `article.tex`, `foundations.tex` and `frontier.png` from
+the paper directory and select `article.tex` as the main document.
 
 ## Validation and C++
 

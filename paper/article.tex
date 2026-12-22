@@ -1,0 +1,110 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=24mm,headheight=15pt]{geometry}
+\usepackage{amsmath,amssymb,amsthm,graphicx,booktabs,xcolor,fancyhdr}
+\usepackage[colorlinks,linkcolor=teal,urlcolor=teal]{hyperref}
+\definecolor{ink}{HTML}{15334B}
+\definecolor{sea}{HTML}{007970}
+\pagestyle{fancy}\fancyhf{}
+\fancyhead[L]{\small\color{sea}STOCHASTIC VOLATILITY RESEARCH LAB}
+\fancyhead[R]{\small\color{ink}Numerical finance}
+\fancyfoot[C]{\thepage}
+\setlength\parindent{0pt}
+\setlength\parskip{5pt plus 1pt}
+\setlength\emergencystretch{3em}
+\setcounter{secnumdepth}{0}
+\setcounter{tocdepth}{2}
+\newtheorem{proposition}{Proposition}
+\newcommand{\tightlist}{\setlength{\itemsep}{0pt}\setlength{\parskip}{0pt}}
+\allowdisplaybreaks[2]
+\raggedbottom
+\begin{document}
+{\color{sea}\large NUMERICAL FINANCE \quad / \quad RESEARCH ARTICLE}\par
+\vspace{4mm}
+{\color{ink}\huge\bfseries When does frequent hedging pay?\\[3pt]
+\Large Pricing and model risk under Heston dynamics}\par
+\textit{Bakir Nahi \quad|\quad Stochastic Volatility Research Lab}
+\begin{abstract}
+A one-year synthetic at-the-money call has a Fourier price of 8.33579149.
+How often should its writer trade stock if terminal root mean squared
+hedging error is the criterion? We derive an exact fee response for a
+fixed trading policy. In two simulations of 8,192 paths, the ranking of
+one-step and four-step hedges reverses at 10.92 and 12.76 basis points.
+The difference illustrates the sampling sensitivity of a fitted crossover.
+We trace the calculation back to the affine transform, simulation law,
+calibration objective and self-financing account.
+\end{abstract}
+\begin{center}
+\includegraphics[width=\linewidth]{frontier.png}
+\end{center}
+{\small\textbf{Figure 1.} Left, terminal errors for four fixed-volatility
+delta schedules on the baseline paths. Right, a negative difference favors
+trading every step. Dots mark sample roots. Shading gives pointwise normal
+intervals at 95\% for mean differences, conditional on the grid and model.}
+\section{Reading the experiment}
+With no fees the finer hedge tracks spot movements more closely in this
+sample. At 20 basis points, it spends enough on turnover to reverse that
+advantage. The two panels answer different questions. Panel A compares
+absolute errors. Panel B removes much of the common path variation by
+subtracting squared errors within each path before averaging.
+
+The model has $S_0=K=100$, $T=1$, $r=0.02$, $q=0$ and
+$(\kappa,\theta,\xi,\rho,v_0)=(2,0.04,0.5,-0.7,0.04)$.
+The variance boundary is attainable. We use 256 log full-truncation
+steps and a fixed Black--Scholes volatility implied by the initial Heston
+premium. A grid step is $1/256$ year. No calendar convention is assumed.
+\clearpage
+\section{A paired comparison with financing}
+\begin{proposition}[Fee response]
+Fix a path and positions independent of the fee. Write $u_j$ for trade
+times, including entry and liquidation, and $\Delta\delta_j$ for the
+change in shares. For a one-way fee of $b$ basis points define
+\[
+ D=10^{-4}\sum_j e^{r(T-u_j)}S_{u_j}|\Delta\delta_j|.
+\]
+If $X$ is terminal profit without costs, the empirical mean squared
+hedge error on $n$ paths is
+\begin{equation}
+ M(b)=\overline{X^2}-2b\,\overline{XD}+b^2\overline{D^2},
+ \qquad \overline{Z}=n^{-1}\sum_{i=1}^n Z_i .
+\end{equation}
+\end{proposition}
+\begin{proof}
+At entry the cash deficit equals the first fee. Each later deficit is
+the accrued previous deficit plus the current fee, since the stock
+payments cancel. Iterating through liquidation yields $bD$. Subtracting
+the same option payoff leaves $X-bD$. Squaring and averaging gives (1).
+In particular $M''(b)=2\overline{D^2}\geq0$. The linear term can have
+either sign, so a pathwise reduction in profit need not increase RMSE.
+\end{proof}
+For schedules 1 and 4 let $Z_i(b)=(X_{1i}-bD_{1i})^2-(X_{4i}-bD_{4i})^2$.
+The square root is increasing, so the rankings change at sign-changing
+roots of $\overline Z$. On the baseline paths we obtain
+\[
+ \overline Z(b)\simeq -0.595948+0.0285133 b+0.00238539 b^2 .
+\]
+For coefficients $a_0,a_1,a_2$ in ascending order, the positive root here
+is $-2a_0/(a_1+\sqrt{a_1^2-4a_2a_0})$. The other root is negative
+because $a_0/a_2<0$. These signs also hold in the replication.
+\begin{center}
+\begin{tabular}{rrrrr}
+\toprule
+&\multicolumn{2}{c}{Baseline}&\multicolumn{2}{c}{Replication}\\
+Fee (bp)& Mean difference & Paired SE & Mean difference & Paired SE\\
+\midrule
+0 & $-0.596$ & 0.093 & $-0.763$ & 0.098\\
+10 & $-0.072$ & 0.104 & $-0.231$ & 0.110\\
+20 & 0.928 & 0.120 & 0.782 & 0.127\\
+\bottomrule
+\end{tabular}
+\end{center}
+Here $\mathrm{SE}^2=\sum_i(Z_i-\overline Z)^2/[n(n-1)]$.
+At 10 bp the baseline interval includes zero. The normal approximation
+requires independent paths with finite variance of $Z_i$ and does not
+give a simultaneous band or an interval for the root. Both runs share
+a model and time grid. Neither addresses market validity or grid bias.
+Adaptive policies that change positions with the fee need a new calculation.
+\clearpage
+\tableofcontents
+\clearpage
+\input{foundations}
+\end{document}

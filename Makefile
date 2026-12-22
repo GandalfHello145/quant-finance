@@ -8,3 +8,11 @@ research:
 cpp:
 	$(MAKE) -C cpp
 
+
+.PHONY: frontier article math-check
+frontier:
+	PYTHONPATH=src python scripts/hedge_frontier.py
+article:
+	cd paper && for pass in 1 2 3; do pdflatex -halt-on-error -interaction=nonstopmode article.tex || exit 1; done
+math-check:
+	python scripts/check_math.py
