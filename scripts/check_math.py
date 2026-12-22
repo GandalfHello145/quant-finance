@@ -7,8 +7,29 @@ import subprocess
 import tempfile
 
 
+# GitHub filters macros before MathJax parses a formula. Keep a small,
+# explicit vocabulary for Markdown and notebook prose. Native TeX sources
+# for the two PDFs are compiled separately with the full AMS packages.
+MARKDOWN_COMMANDS = frozenset("""
+Delta Phi Pi Sigma alpha approx bar begin beta big cdot cdots delta displaystyle
+ell end eta exp frac gamma geq in inf infty int kappa lambda langle lceil ldots
+left leq lfloor log mathbb mathbf mathcal mathrm mathsf max mid min mu nabla ne
+overline partial perp phi pi pm qquad quad rangle rceil rfloor rho right sigma sim
+sqrt sum tau text tfrac theta times uparrow varepsilon widehat widetilde xi
+""".split())
+
+
+def check_commands(path, formula):
+    unknown = set(re.findall(r'\\([A-Za-z]+)', formula)) - MARKDOWN_COMMANDS
+    if unknown:
+        commands = ', '.join(sorted(unknown))
+        raise ValueError(f'{path}: unsupported GitHub math command(s): {commands}\n{formula}')
+
+
 def fragments():
-    for path in [Path('README.md'), *sorted(Path('docs').rglob('*.md'))]:
+    for path in sorted(Path('.').rglob('*.md')):
+        if set(path.parts) & {'.git', '.venv', 'build', 'artifacts', 'node_modules'}:
+            continue
         text = path.read_text()
         fence = chr(96) * 3
         pattern = fence + r'math\n(.*?)\n' + fence
@@ -40,6 +61,7 @@ def main():
     if not formulas:
         raise ValueError('No math expressions found')
     for path, _, formula in formulas:
+        check_commands(path, formula)
         if not formula.strip():
             raise ValueError(f'Empty math expression in {path}')
         if re.search(r'<[a-zA-Z]', formula):

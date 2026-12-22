@@ -208,10 +208,8 @@ def run_study(config: dict, output: Path | None = None) -> Path:
 def _write_report(output, r):
     benchmark=r["benchmark"]
     cal=r["calibration"]
-    lines=["# Stochastic Volatility Research Lab — numerical study", "",
-           "This is a reproducible synthetic model experiment. It does not establish empirical predictability or trading profitability.", "",
-           "## Research question", "",
-           "How do time discretization, sampling, quote perturbations and trading costs affect Heston call pricing and hedging?", "",
+    lines=["# Numerical results for the Heston model", "",
+           "The experiments use simulated paths and synthetic option prices. Each estimator uses the same model parameters. The time step, sampling method and trading frequency vary across experiments.", "",
            "## Fourier reference and simulation", "",
            f"The Fourier call price is **{benchmark['fourier_price']:.8f}**. Doubling quadrature order changes it by {benchmark['quadrature_difference']:.3g}. This is a refinement check, not a rigorous quadrature error bound.", "",
            "| Estimator | Price | Standard error | 95% interval |", "|---|---:|---:|---:|"]

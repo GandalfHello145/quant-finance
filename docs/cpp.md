@@ -115,12 +115,12 @@ These yield the sample variance and standard error
 
 ```math
 s_Y^2=\frac{M_{2,N}}{N-1},\qquad
-\widehat{\operatorname{SE}}=\sqrt{\frac{s_Y^2}{N}}.
+\widehat{\mathrm{SE}}=\sqrt{\frac{s_Y^2}{N}}.
 ```
 
 Treating the two correlated paths as independent observations gives an incorrect
 uncertainty estimate. The interval reported here is
-$`\bar Y_N\pm1.959963984540054\,\widehat{\operatorname{SE}}`$.
+$`\bar Y_N\pm1.959963984540054\,\widehat{\mathrm{SE}}`$.
 It is a large-sample normal approximation assuming a finite pair-payoff variance,
 and measures sampling error for the discretized model. It does not include
 time-discretization bias. Compare multiple step counts or an independent pricing
@@ -183,7 +183,7 @@ PYTHONPATH=src python -m unittest discover -s tests -p test_cpp_parity.py -v
 They compile the CLI into a temporary directory and check JSON output,
 reproducibility, errors, analytic agreement, pair-aware uncertainty, and a direct
 comparison to the Python Monte Carlo engine. The latter uses the combined
-standard error $`\sqrt{\operatorname{SE}_{\mathrm{C++}}^2+ \operatorname{SE}_{\mathrm{Python}}^2}`$ for independent runs. Five
+standard error $`\sqrt{\mathrm{SE}_{\mathrm{C++}}^2+ \mathrm{SE}_{\mathrm{Python}}^2}`$ for independent runs. Five
 standard errors is a regression tolerance for seeded simulations, not a stronger
 financial confidence statement. No speedup claim is made: runtime depends on
 compiler options, machine, sample size, and the Python implementation being

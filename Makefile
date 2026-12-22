@@ -8,7 +8,6 @@ research:
 cpp:
 	$(MAKE) -C cpp
 
-
 .PHONY: frontier article math-check
 frontier:
 	PYTHONPATH=src python scripts/hedge_frontier.py
@@ -20,13 +19,10 @@ article:
 	done
 math-check:
 	python scripts/check_math.py
+	python scripts/excerpts.py --check
 
-.PHONY: lab lab-grid
-lab:
-	python scripts/build_lab.py
-	python scripts/lab_cover.py
-	python scripts/fee_walkthrough.py
-lab-grid:
-	PYTHONPATH=src python scripts/build_lab.py --grid
-	python scripts/lab_cover.py
-	python scripts/fee_walkthrough.py
+.PHONY: excerpts surface
+excerpts:
+	python scripts/excerpts.py
+surface:
+	PYTHONPATH=src python scripts/surface.py

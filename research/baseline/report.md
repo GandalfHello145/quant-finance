@@ -1,10 +1,6 @@
-# Stochastic Volatility Research Lab — numerical study
+# Numerical results for the Heston model
 
-This is a reproducible synthetic model experiment. It does not establish empirical predictability or trading profitability.
-
-## Research question
-
-How do time discretization, sampling, quote perturbations and trading costs affect Heston call pricing and hedging?
+The experiments use simulated paths and synthetic option prices. Each estimator uses the same model parameters. The time step, sampling method and trading frequency vary across experiments.
 
 ## Fourier reference and simulation
 

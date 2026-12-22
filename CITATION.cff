@@ -1,6 +1,6 @@
 cff-version: 1.2.0
 message: "Please cite the repository version and research sources when reusing this software."
-title: "Stochastic Volatility Research Lab"
+title: "Trading costs and the frequency of delta hedging in the Heston model"
 type: software
 authors:
   - family-names: Nahi

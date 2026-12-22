@@ -1,6 +1,9 @@
 # Discrete hedging, financing, transaction costs, and tail risk
 
-The engine sells one European call, receives a specified premium, and trades stock on supplied simulated paths. Its purpose is to expose the interaction between discrete trading, volatility model mismatch, incomplete markets, and transaction costs. Every cash flow is recorded explicitly. Default experiments reuse the same paths for all strategies and hedge frequencies.
+A call writer receives the premium and trades stock at a sequence of
+dates. The [article](../paper/article.pdf) compares two such sequences
+on the same paths. [Appendix A of the supplement](../paper/supplement.pdf)
+gives the cash recursion and a worked example with transaction costs.
 
 ## 1. Hypotheses and conventions
 
@@ -188,15 +191,15 @@ For P&L observations $`\Pi_1,\ldots,\Pi_n`$, define losses $`L_i=-\Pi_i`$. A pos
 Let $`F_n(x)=n^{-1}\sum_i\mathbf1_{\{L_i\leq x\}}`$. For $`0<\alpha<1`$, define
 
 ```math
-\operatorname{VaR}_\alpha=\inf\{x:F_n(x)\geq\alpha\},
+\mathrm{VaR}_\alpha=\inf\{x:F_n(x)\geq\alpha\},
 \qquad
-\operatorname{ES}_\alpha=\frac1{1-\alpha}\int_\alpha^1\operatorname{VaR}_u\,du.
+\mathrm{ES}_\alpha=\frac1{1-\alpha}\int_\alpha^1\mathrm{VaR}_u\,du.
 ```
 
-If $`L_{(1)}\leq\cdots\leq L_{(n)}`$, then $`\operatorname{VaR}_\alpha=L_{(\lceil n\alpha\rceil)}`$. To compute ES, sort in descending order $`\ell_1\geq\cdots\geq\ell_n`$, set $`a=n(1-\alpha)`$, $`m=\lfloor a\rfloor`$, and $`\beta=a-m`$. The exact empirical tail average is
+If $`L_{(1)}\leq\cdots\leq L_{(n)}`$, then $`\mathrm{VaR}_\alpha=L_{(\lceil n\alpha\rceil)}`$. To compute ES, sort in descending order $`\ell_1\geq\cdots\geq\ell_n`$, set $`a=n(1-\alpha)`$, $`m=\lfloor a\rfloor`$, and $`\beta=a-m`$. The exact empirical tail average is
 
 ```math
-\operatorname{ES}_\alpha
+\mathrm{ES}_\alpha
 =\frac{\sum_{i=1}^{m}\ell_i+\beta\ell_{m+1}}{a}.
 ```
 
@@ -205,9 +208,9 @@ When $`m=0`$, the sum is empty and the result is the largest loss. When $`\beta=
 For example, losses $`(0,1,2,10)`$ and confidence $`\alpha=0.625`$ have $`a=1.5`$ and therefore
 
 ```math
-\operatorname{VaR}_{0.625}=2,
+\mathrm{VaR}_{0.625}=2,
 \qquad
-\operatorname{ES}_{0.625}=\frac{10+0.5(2)}{1.5}=\frac{22}{3}.
+\mathrm{ES}_{0.625}=\frac{10+0.5(2)}{1.5}=\frac{22}{3}.
 ```
 
 Taking `mean(loss[loss >= VaR])` would return $`6`$, a different value. Ties at VaR make this distinction particularly relevant. The treatment of atoms follows the general-distribution ES/CVaR definitions in [Rockafellar and Uryasev (2002)](https://doi.org/10.1016/S0378-4266(02)00271-6) and [Acerbi and Tasche (2001)](https://arxiv.org/abs/cond-mat/0104295).

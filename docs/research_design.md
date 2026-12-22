@@ -1,12 +1,14 @@
 # Research design and interpretation
 
-## Question and scope
+The [article](../paper/article.pdf) compares two ways of hedging a
+one-year call. The premium is computed by Fourier inversion. The stock
+paths used for hedging come from a discrete approximation to the same
+model. This distinction matters when comparing sampling errors with
+errors due to the choice of time step.
 
-**How do time discretization, sampling design, parameter identification, and discrete trading costs change the conclusions drawn from one stochastic-volatility model?**
-
-This repository addresses that question through a reproducible computational study of Heston European call pricing, synthetic option calibration, and stock/cash hedging. The contribution is an auditable implementation and connected numerical investigation. It does not claim a new stochastic process, a published scientific discovery, observed market performance, or a profitable trading strategy. The mathematical statements and their assumptions appear in [theory.md](theory.md). The methods are linked to [primary research sources](references.md).
-
-The scope is deliberately connected. A Fourier price provides a continuous-model numerical reference; several estimators target time-discretized prices; calibration tests the inverse map from prices to parameters; and hedging studies the economic consequences of trading with selected deltas and costs. Each stage can fail for a different reason. A successful calibration is not a proof that the simulation is accurate, and a narrow simulation confidence interval is not a validation of the model against real data.
+The experiments below use synthetic prices and risk-neutral paths.
+The [mathematical supplement](../paper/supplement.pdf) gives the assumptions
+behind each estimator. The [bibliography](references.md) lists the sources.
 
 ## Declared baseline
 
