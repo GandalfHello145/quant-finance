@@ -9,3 +9,7 @@ artifacts/
 cpp/build/
 .DS_Store
 
+paper/*.aux
+paper/*.out
+paper/*.toc
+paper/*.log

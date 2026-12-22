@@ -10,19 +10,19 @@ The scope is deliberately connected. A Fourier price provides a continuous-model
 
 ## Declared baseline
 
-Both supplied profiles use one-year at-the-money pricing with $S_0=100$, $K=100$, $r=0.02$, $q=0$, and
+Both supplied profiles use one-year at-the-money pricing with $`S_0=100`$, $`K=100`$, $`r=0.02`$, $`q=0`$, and
 
-$$
+```math
 (\kappa,\theta,\xi,\rho,v_0)=(2,0.04,0.5,-0.7,0.04).
-$$
+```
 
 Time is in years and all results are in the same currency units as the stock. The baseline Feller ratio is
 
-$$
+```math
 \frac{2\kappa\theta}{\xi^2}
 =\frac{2\cdot2\cdot0.04}{0.5^2}
 =\frac{0.16}{0.25}=0.64.
-$$
+```
 
 The baseline consequently includes an attainable variance boundary. This makes the raw/effective variance distinction relevant; it does not invalidate the continuous Heston model. The simulator stores raw full-truncation variance and uses its positive part in coefficients. Variance figures show the positive part, while the raw path sample and negative-state diagnostic preserve evidence about the numerical scheme.
 
@@ -111,7 +111,7 @@ A cost rate of 0.001 is 10 basis points of the traded stock notional. A larger `
 
 **Readout.** `hedging.csv` contains the summary statistics and `hedging_pnl.csv` preserves each path's terminal profit/loss under every tested policy. These shared-path observations allow paired comparisons of policies if a subsequent analysis needs an uncertainty estimate for a difference. Loss is the negative of short-hedger P&L. Expected shortfall uses the exact empirical quantile integral with fractional boundary mass. The full accounting derivation is in [hedging.md](hedging.md).
 
-**Interpretation boundary.** A comparison on shared paths reduces noise in policy differences, but the reported marginal summaries alone are not confidence intervals for those differences. These are $\mathbb Q$-measure scenario outcomes. Physical loss frequencies require a separately specified or estimated $\mathbb P$ law. Neither tested delta eliminates independent variance risk. Finer trading also incurs more turnover costs, so monotone improvement with trading frequency is not assumed. Market impact, stochastic funding, bid–ask option premium uncertainty, and dividend cash flows are not included in this no-dividend experiment.
+**Interpretation boundary.** A comparison on shared paths reduces noise in policy differences, but the reported marginal summaries alone are not confidence intervals for those differences. These are $`\mathbb{Q}`$-measure scenario outcomes. Physical loss frequencies require a separately specified or estimated $`\mathbb{P}`$ law. Neither tested delta eliminates independent variance risk. Finer trading also incurs more turnover costs, so monotone improvement with trading frequency is not assumed. Market impact, stochastic funding, bid–ask option premium uncertainty, and dividend cash flows are not included in this no-dividend experiment.
 
 **Source.** The discrete bookkeeping is derived directly from self-financing trades. The tail-risk definition follows the general-distribution treatment of [Rockafellar and Uryasev (2002)](https://www.sciencedirect.com/science/article/pii/S0378426602002716).
 
@@ -161,3 +161,16 @@ Checksum verification establishes that an output agrees with its recorded digest
 ## Distinguishing results from extensions
 
 The repository currently implements European pricing, full truncation, plain/antithetic/control/RQMC estimation, fixed-allocation MLMC, bounded synthetic calibration, shared-path delta-hedging comparisons, and empirical loss risk. The PDE and constrained MLMC allocation are mathematical derivations. A PDE solver, QE/exact simulation, automatic bias-controlled MLMC, market-data calibration, physical-measure estimation, American-option exercise, stochastic rates, and transaction-cost-optimal hedging would be separate extensions requiring their own algorithms and validation. None is necessary to interpret the experiments that are actually shipped.
+
+## Paired fee experiment
+
+The [article](../paper/article.pdf) uses the same fixed implied volatility
+and premium as experiment 6. The [replication script](../scripts/hedge_frontier.py)
+simulates two named streams with 8,192 independent paths each. It evaluates
+each schedule at 0 and 20 basis points to recover the financed fee per
+basis point, then verifies squared profit at 7 basis points on every path.
+The [coefficient file](../paper/frontier.csv) stores mean squared errors
+as polynomials in basis points, in ascending order of degree. Compare
+the one-step and four-step policies by subtracting coefficients within
+each stream. The plotted uncertainty requires the pathwise differences,
+so the script computes it before discarding the paths.
