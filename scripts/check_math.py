@@ -33,6 +33,8 @@ def fragments():
 def main():
     lines = [r'\documentclass{article}\usepackage{amsmath,amssymb}\begin{document}']
     for i, (path, display, formula) in enumerate(fragments(), 1):
+        if re.search(r'<[a-zA-Z]', formula):
+            raise ValueError(f'HTML-like comparison in {path}: {formula}')
         left, right = (r'\[', r'\]') if display else (r'\(', r'\)')
         lines.append(r'\typeout{' + str(path) + f' expression {i}' + '}'
                      + left + formula + right + r'\par')

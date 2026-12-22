@@ -350,7 +350,7 @@ For any positive \(a,b\),
 \min(a,b)=\sqrt{ab}\,e^{-\frac12|\log(a/b)|}.
 \]
 
-For example, if \(a\geq b\), the right-hand side is \(\sqrt{ab}\sqrt{b/a}=b\); the case \(a<b\) gives \(a\). Thus
+For example, if \(a\geq b\), the right-hand side is \(\sqrt{ab}\sqrt{b/a}=b\); the case \(a < b\) gives \(a\). Thus
 
 \[
 \min(S_T,K)=\sqrt{S_0K}\,e^{Y/2}h(k+Y),
@@ -874,7 +874,7 @@ This calculation describes an instantaneous variance minimizer. It is not a proo
 
 \[
 q_u(L)=\inf\{x:F_L(x)\geq u\},
-\qquad 0<u<1.
+\qquad 0 < u<1.
 \]
 
 At confidence level \(\alpha\in(0,1)\),
@@ -918,7 +918,7 @@ Let the call strike be \(K>0\), its maturity \(T>0\), and its payoff \(H=(S_T-K)
 Input arrays have shape \texttt{(n\_paths,\ n\_steps\ +\ 1)} and include time zero. The simulation grid is uniform, \(t_j=jT/N\). Hedge dates are a subset of this grid,
 
 \[
-0=u_0<u_1<\cdots<u_{M-1}<u_M=T.
+0=u_0 < u_1<\cdots < u_{M-1} < u_M=T.
 \]
 
 \texttt{hedge\_every=h} selects indices \(0,h,2h,\ldots\) strictly before \(N\). The final interval may be shorter than \(h\) grid steps. The position selected at \(u_j\) is held until \(u_{j+1}\); at \(T\) it is liquidated without purchasing a new maturity delta.

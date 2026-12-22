@@ -9,7 +9,7 @@ Let the call strike be $`K>0`$, its maturity $`T>0`$, and its payoff $`H=(S_T-K)
 Input arrays have shape `(n_paths, n_steps + 1)` and include time zero. The simulation grid is uniform, $`t_j=jT/N`$. Hedge dates are a subset of this grid,
 
 ```math
-0=u_0<u_1<\cdots<u_{M-1}<u_M=T.
+0=u_0 < u_1<\cdots < u_{M-1} < u_M=T.
 ```
 
 `hedge_every=h` selects indices $`0,h,2h,\ldots`$ strictly before $`N`$. The final interval may be shorter than $`h`$ grid steps. The position selected at $`u_j`$ is held until $`u_{j+1}`$; at $`T`$ it is liquidated without purchasing a new maturity delta.
@@ -107,7 +107,7 @@ Let $`\tau=T-t>0`$, and let $`\Phi`$ be the standard normal distribution functio
 d_1=\frac{\log(s/K)+(r+\sigma^2/2)\tau}{\sigma\sqrt\tau}.
 ```
 
-The deterministic $`\sigma=0`$ case is treated separately: delta is $`1`$ when $`s>Ke^{-r\tau}`$ and $`0`$ when $`s<Ke^{-r\tau}`$. At equality the call value has a kink; the implementation chooses $`1/2`$ as a numerical convention, not as a claim of classical differentiability.
+The deterministic $`\sigma=0`$ case is treated separately: delta is $`1`$ when $`s>Ke^{-r\tau}`$ and $`0`$ when $`s < Ke^{-r\tau}`$. At equality the call value has a kink; the implementation chooses $`1/2`$ as a numerical convention, not as a claim of classical differentiability.
 
 | Strategy | Implemented position | Interpretation |
 |---|---|---|

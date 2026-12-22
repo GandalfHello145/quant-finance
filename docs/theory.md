@@ -352,7 +352,7 @@ For any positive $`a,b`$,
 \min(a,b)=\sqrt{ab}\,e^{-\frac12|\log(a/b)|}.
 ```
 
-For example, if $`a\geq b`$, the right-hand side is $`\sqrt{ab}\sqrt{b/a}=b`$; the case $`a<b`$ gives $`a`$. Thus
+For example, if $`a\geq b`$, the right-hand side is $`\sqrt{ab}\sqrt{b/a}=b`$; the case $`a < b`$ gives $`a`$. Thus
 
 ```math
 \min(S_T,K)=\sqrt{S_0K}\,e^{Y/2}h(k+Y),
@@ -876,7 +876,7 @@ This calculation describes an instantaneous variance minimizer. It is not a proo
 
 ```math
 q_u(L)=\inf\{x:F_L(x)\geq u\},
-\qquad 0<u<1.
+\qquad 0 < u<1.
 ```
 
 At confidence level $`\alpha\in(0,1)`$,
