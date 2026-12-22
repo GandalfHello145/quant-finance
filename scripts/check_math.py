@@ -7,7 +7,7 @@ import tempfile
 
 
 def fragments():
-    for path in [Path('README.md'), *sorted(Path('docs').glob('*.md'))]:
+    for path in [Path('README.md'), *sorted(Path('docs').rglob('*.md'))]:
         text = path.read_text()
         fence = chr(96) * 3
         pattern = fence + r'math\n(.*?)\n' + fence

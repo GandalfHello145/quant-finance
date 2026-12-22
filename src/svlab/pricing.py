@@ -58,7 +58,9 @@ def _complex_log1p(z):
     z = np.asarray(z, dtype=complex)
     small = abs(z) < 1e-4
     # Six Taylor terms have absolute error below 2e-29 on this disk.
-    series = z*(1+z*(-0.5+z*(1/3+z*(-0.25+z*(0.2-z/6)))))
+    # Mask large g near the edge of the strip before evaluating the polynomial.
+    x = np.where(small, z, 0j)
+    series = x*(1+x*(-0.5+x*(1/3+x*(-0.25+x*(0.2-x/6)))))
     return np.where(small, series, np.log1p(z))
 
 
@@ -167,7 +169,7 @@ def heston_characteristic(u, maturity, rate, params, dividend=0.0):
     """E[exp(i*u*log(S_T/S_0))], for real u or -1 <= Im(u) <= 0.
 
     Uses the decaying exponential / little-trap representation. Rationalizing
-    a-d avoids catastrophic cancellation for small xi. ``log1p`` preserves
+    a-d or a+d avoids cancellation for small xi or near -i. ``log1p`` preserves
     the deterministic-variance limit. Both normalization values are exact.
     """
     if not isinstance(params, HestonParams):
@@ -192,10 +194,17 @@ def heston_characteristic(u, maturity, rate, params, dividend=0.0):
     w = np.where(special, 0.5+0j, z)
     iw = 1j*w
     a = params.kappa - params.rho*params.xi*iw
-    d = np.sqrt(a*a + params.xi**2*(w*w+iw))
+    # (a-d)(a+d) = -f. With Re(d) >= 0, form the sum directly for
+    # Re(a) >= 0, but form the difference directly for Re(a) < 0.
+    # In the latter case a+d can vanish near -i even for ordinary xi.
+    negative = a.real < 0
+    f = params.xi**2 * np.where(negative, w*(w+1j), w*w+iw)
+    d = np.sqrt(a*a + f)
     d = np.where(d.real < 0, -d, d)
-    difference = -params.xi**2*(w*w+iw)/(a+d)
-    g = difference/(a+d)
+    direct = np.where(negative, a-d, a+d)
+    rationalized = -f/direct
+    difference = np.where(negative, direct, rationalized)
+    g = difference/np.where(negative, rationalized, direct)
     decay = np.exp(-d*maturity)
     log_ratio = _complex_log1p(-g*decay) - _complex_log1p(-g)
     c = params.kappa*params.theta * (

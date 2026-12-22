@@ -75,7 +75,7 @@ D_j
 
 The second equality follows inductively from the formula at date $`j-1`$. At maturity, liquidation proceeds and option payoffs are the same in both accounts, so accruing $`D_{M-1}`$ and deducting $`F_M`$ gives the stated formula. Since all discount factors are positive, nonnegative fees reduce P&L path by path, including when $`r<0`$.
 
-The reported `transaction_costs` is $`\sum_jF_j`$, the sum of fees actually paid. It differs from the terminal financed drag above when $`r\ne0`$. The reported dollar `turnover` is
+The reported `transaction_costs` is $`\sum_jF_j`$, the sum of fees actually paid. It can differ from the terminal financed drag above when $`r\ne0`$. The reported dollar `turnover` is
 
 ```math
 A=|\delta_0|S_0+\sum_{j=1}^{M-1}|\delta_j-\delta_{j-1}|S_{u_j}+|\delta_{M-1}|S_T,

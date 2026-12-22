@@ -149,7 +149,7 @@ where
 
 There is no factor $`1/2`$ in front of the mixed derivative: the two symmetric covariance terms in the Hessian contraction cancel that factor.
 
-**Proposition 3.2 — Feynman–Kac representation under regularity.** Let $`g`$ be an integrable terminal payoff. Suppose $`C`$ is a classical interior solution with appropriate growth and boundary behaviour, and the localized discounted stochastic integrals below are uniformly integrable as localization is removed. If
+**Proposition 3.2 — Feynman–Kac representation under regularity.** Let $`g`$ be an integrable terminal payoff. Suppose $`C`$ is a classical interior solution with continuous terminal trace along the paths. Assume Itô's formula applies up to every time strictly before maturity, including visits to $`v=0`$. A sufficient boundary hypothesis is a local $`C^{1,2}`$ extension in time and space across zero, with the PDE there by continuity. Assume the stopped discounted values below are uniformly integrable. If
 
 ```math
 C_t+\mathcal{L}C-rC=0,
@@ -169,7 +169,14 @@ d[e^{-r(u-t)}C(u,S_u,v_u)]
 \end{aligned}
 ```
 
-The PDE removes the drift. Stop on compact state regions, integrate from $`t`$ to $`T`$, and take conditional expectations: the stopped stochastic integrals have zero conditional mean. Uniform integrability justifies passing to the unstopped limit and gives the claimed representation.
+The PDE removes the drift. For sufficiently large $`n`$, stop at $`\tau_n`$, the earlier of $`T-1/n`$ and the first exit of $`(S,v)`$ from $`(1/n,n)\times[0,n)`$. Zero variance stays in this region. Integrate from $`t`$ to $`\tau_n`$. The stopped integrands are bounded, so the stochastic integrals have zero conditional mean. Thus
+
+```math
+C(t,s,v)=\mathbb{E}^{\mathbb{Q}}_{t,s,v}
+\left[e^{-r(\tau_n-t)} C(\tau_n,S_{\tau_n},v_{\tau_n})\right].
+```
+
+Continuity, strict stock positivity and non-explosion give $`\tau_n\uparrow T`$ almost surely. The terminal trace gives almost sure convergence of the discounted value. Uniform integrability upgrades this to convergence in $`L^1`$, which justifies taking the limit inside the conditional expectation.
 
 For a call, $`g(s)=(s-K)^+`$. The terminal payoff has a kink, so smoothness is an interior pre-expiry statement. The diffusion degenerates at $`v=0`$; an interior calculation alone does not establish a global classical solution theorem. At zero variance the generator retains the term $`\kappa\theta C_v`$. An arbitrary absorbing condition at $`v=0`$ would change the model. At $`s=0`$ a call has value zero, and the large-spot asymptotic is $`se^{-q(T-t)}-Ke^{-r(T-t)}`$. This repository derives the PDE as a consistency relation; its reference pricer uses Fourier inversion, not a finite-difference PDE solver.
 
@@ -303,14 +310,20 @@ The log return $`Y=\log(S_T/S_0)`$ instead has transform
 
 The decaying exponential $`e^{-dT}`$ avoids an unnecessary exponentially growing intermediate. Complex logarithms still need a consistent determination. Algebraically equivalent expressions evaluated with unrelated principal logarithms can differ by multiples of $`2\pi i`$ and produce discontinuous prices. The branch issue is discussed in [Albrecher et al., The Little Heston Trap](https://lirias.kuleuven.be/1744129). At removable singularities use continuous limits. When $`\xi=0`$, use the deterministic-variance expression in Section 6 instead of dividing by $`\xi^2`$.
 
-The implementation additionally rationalizes the subtraction
+The product $`(b-d)(b+d)=-\xi^2u(u+i)`$ lets us avoid subtracting nearly equal numbers. For $`\operatorname{Re} b\geq0`$ we compute
 
 ```math
 b-d=\frac{b^2-d^2}{b+d}
 =-\frac{\xi^2(u^2+iu)}{b+d},
 ```
 
-and computes the logarithmic ratio as $`\log(1-ge^{-dT})-\log(1-g)`$ using stable `log1p` evaluation. This avoids subtracting nearly equal values when $`\xi`$ is small. The small-argument complex `log1p` helper uses a Taylor expansion to preserve small real terms; it changes evaluation, not the analytic model. The identities at $`u=0`$ and $`u=-i`$ are inserted as exact special values in code, so testing those two values alone does not test the general Riccati evaluator. Independent Riccati ODE and nearby-frequency checks provide different evidence.
+whereas for $`\operatorname{Re} b < 0`$ near $`u=-i`$ the small factor can be the sum. In that case compute $`b-d`$ directly and use
+
+```math
+b+d=-\frac{\xi^2u(u+i)}{b-d}.
+```
+
+The code computes the logarithmic ratio as $`\log(1-ge^{-dT})-\log(1-g)`$ using stable `log1p` evaluation. This avoids subtracting nearly equal values when $`\xi`$ is small. The small-argument complex `log1p` helper uses a Taylor expansion to preserve small real terms; it changes evaluation, not the analytic model. The identities at $`u=0`$ and $`u=-i`$ are inserted as exact special values in code, so testing those two values alone does not test the general Riccati evaluator. Independent Riccati ODE and nearby-frequency checks provide different evidence.
 
 Necessary transform checks include
 
@@ -444,14 +457,21 @@ If $`f`$ denotes the controlled integral's integrand, then
 
 The equality is the one-dimensional change-of-variables theorem; the last step is quadrature. The scale floor only selects integration nodes. Exact zero vol-of-vol uses the analytic limit before quadrature. An explicit finite integration limit instead maps Gauss–Legendre nodes to that finite interval. A separate adaptive quadrature routine supports cross-checks and returns an estimated integration error, not a rigorous total pricing-error bound.
 
-**Numerical qualification.** A computed integral is not an exact price: truncation at $`U<\infty`$, quadrature error on $`[0,U]`$, characteristic-function evaluation error, and cancellation can all matter. The absolute tail is bounded by
+**Numerical qualification.** A computed integral is not an exact price: truncation at $`U<\infty`$, quadrature error on $`[0,U]`$, characteristic-function evaluation error, and cancellation can all matter. For the unsubtracted integral of Proposition 5.1 the absolute price contribution beyond the cutoff is bounded by
 
 ```math
 \frac{e^{-rT}\sqrt{S_0K}}{\pi}
 \mathbb{E}[e^{Y/2}]\int_U^\infty\frac{du}{u^2+1/4},
 ```
 
-although this generic bound is usually loose. Compare integration limits and quadrature resolutions before treating the Fourier value as a numerical reference. A call must also satisfy
+because $`|\phi_Y(u-i/2)|\leq\mathbb{E}[e^{Y/2}]`$. For the implemented difference in Construction 5.2, use the triangle inequality and include the Gaussian half moment $`\phi_G(-i/2)=e^{(r-q)T/2-I/8}`$. For $`U>0`$ the absolute truncation error then satisfies
+
+```math
+|R_U|\leq\frac{e^{-rT}\sqrt{S_0K}}{\pi U}
+\left(\mathbb{E}[e^{Y/2}]+e^{(r-q)T/2-I/8}\right),
+```
+
+since $`\int_U^\infty(u^2+1/4)^{-1}\,du\leq\int_U^\infty u^{-2}\,du=1/U`$. This conservative bound ignores cancellation. Compare integration limits and quadrature resolutions before treating the Fourier value as a numerical reference. A call must also satisfy
 
 ```math
 \max(S_0e^{-qT}-Ke^{-rT},0)\leq C_0\leq S_0e^{-qT},
@@ -459,7 +479,7 @@ although this generic bound is usually loose. Compare integration limits and qua
 
 and put–call parity follows by taking expectations of $`(S_T-K)^+-(K-S_T)^+=S_T-K`$.
 
-The code raises `PricingNumericalError` for material call-bound violations or nonfinite pricing results, and the adaptive checker rejects integration warnings or unresolved requested accuracy. Tiny rounding-scale call-bound excursions may be clipped. These checks detect some failures but cannot detect every inaccurate positive price inside the admissible interval. Short-expiry far-wing options and extreme correlations still require quadrature refinement and an independent comparison before their values are used as references.
+The code raises `PricingNumericalError` for material call-bound violations or nonfinite pricing results, and the adaptive checker rejects integration warnings, nonfinite error estimates and estimated price errors above ten times the requested absolute tolerance. The returned estimate lets the caller check a tighter threshold. Tiny rounding-scale call-bound excursions may be clipped. These checks detect some failures but cannot detect every inaccurate positive price inside the admissible interval. Short-expiry far-wing options and extreme correlations still require quadrature refinement and an independent comparison before their values are used as references.
 
 ## 6. Deterministic variance and the Black–Scholes limit
 
@@ -679,7 +699,7 @@ For each fine/coarse pair, construct coarse Brownian increments by summing conse
 
 Each coarse increment has variance $`2h_\ell=h_{\ell-1}`$, and different coarse increments remain independent. Forming stock increments from the same linear correlation map preserves the intended covariance on both grids. Fine and coarse *states* are evolved separately; coarse variance is not obtained by subsampling the fine variance state.
 
-**Proposition 9.2 — Telescoping expectation and variance.** With independent sample sets across levels,
+**Proposition 9.2 — Telescoping expectation and variance.** At each level draw $`N_\ell`$ independent copies of $`Y_\ell`$ with a finite second moment. Suppose the level means are pairwise uncorrelated, as they are for independent level samples. Then
 
 ```math
 \begin{aligned}
@@ -695,7 +715,7 @@ Each coarse increment has variance $`2h_\ell=h_{\ell-1}`$, and different coarse 
 \end{aligned}
 ```
 
-Coupling does not change marginal expectations; its purpose is to reduce $`V_\ell`$. Independence is required across level estimators for the variance sum, while dependence within a fine/coarse pair is intentional.
+Coupling does not change marginal expectations; its purpose is to reduce $`V_\ell`$. The expectation telescopes even with dependent levels. For the variance, each mean contributes $`V_\ell/N_\ell`$. If level means are correlated, add twice the sum of their covariances over unordered pairs. Dependence inside each fine/coarse pair is intentional.
 
 **Proposition 9.3 — Continuous optimal allocation.** Suppose $`V_\ell>0`$ and a sample at level $`\ell`$ costs $`c_\ell>0`$. For a sampling variance target $`\varepsilon_s^2`$, minimize
 
@@ -797,7 +817,7 @@ A small singular value means that a parameter displacement along its right singu
 
 For a nonzero residual the exact differential of the stationarity condition uses $`\nabla^2 F`$ in place of $`J^{\mathsf{T}}J`$, assuming a nonsingular Hessian and a smooth local solution. At active bounds one must also account for feasible directions. Thus weak singular directions can amplify quote errors. A tiny calibration price error can coexist with unstable parameters. The numerical condition number also depends on parameter units and scaling; report the coordinates in which it is computed. A matrix condition number is not a confidence interval.
 
-The reported Jacobian comes from finite differences of numerical prices. Near a degenerate limit, differentiation and quadrature errors can lift theoretically zero singular values above a numerical rank threshold. In particular, a reported full rank near $`\xi=0`$ is not evidence that the exact model has become identifiable. Compare parameter scales, finite-difference resolution, and the analytic degeneracies below before interpreting rank. Calibration penalizes numerically invalid trial prices and reports failed starts and numerical failures; if every start fails, no fitted model is returned.
+The reported Jacobian comes from finite differences of numerical prices. Near a degenerate limit, differentiation and quadrature errors can lift theoretically zero singular values above a numerical rank threshold. In particular, a reported full rank near $`\xi=0`$ is not evidence that the exact model has become identifiable. Compare parameter scales, finite-difference resolution, and the analytic degeneracies below before interpreting rank. Calibration penalizes invalid trial prices. If all starts end with numerically unresolved prices, the fit raises an exception. Otherwise the lowest-cost candidate with resolvable prices can still have `success=False`. Check the optimizer status separately.
 
 **Example 10.3 — Weak identification in the deterministic limit.** If $`\xi=0`$ and all quotes have one maturity $`T`$, prices depend on $`(v_0,\kappa,\theta)`$ only through $`I_T`$. Any admissible parameter triples producing the same $`I_T`$ produce identical prices at every strike for that maturity. If additionally $`v_0=\theta`$, prices are independent of $`\kappa`$. The correlation $`\rho`$ disappears entirely when $`\xi=0`$. These are exact non-identifiability examples.
 
@@ -845,7 +865,7 @@ Therefore trades require no external cash injections: wealth changes at a rebala
 
 Positive $`\Pi_T`$ is a gain for the short-option hedger; loss is $`L=-\Pi_T`$. Initial costs and terminal liquidation costs are part of the experiment. If dividends were introduced, the holder would receive dividend cash between rebalances, and the stock drift alone would not supply that missing cash-account entry. The implemented experiment sets $`q=0`$ to use exactly the recursion above.
 
-**Proposition 11.2 — Why a stock delta does not complete Heston.** Suppose $`C`$ is once continuously differentiable in time and twice continuously differentiable in the state variables in the interior. For $`|\rho|<1`$, put $`W^{\mathrm{ind}}=(W^v-\rho W^S)/\sqrt{1-\rho^2}`$. Its cross-variation with $`W^S`$ vanishes and its quadratic variation is time. The joint Brownian characterization gives independence. At perfect correlation the orthogonal term vanishes. Its diffusion part can be expressed through independent Brownian motions as
+**Proposition 11.2 — Why a stock delta does not complete Heston.** Suppose $`C`$ is once continuously differentiable in time and twice continuously differentiable in the state variables in the interior. For $`|\rho|<1`$, put $`W^{\mathrm{ind}}=(W^v-\rho W^S)/\sqrt{1-\rho^2}`$. Its cross-variation with $`W^S`$ vanishes and its quadratic variation is time. The joint Brownian characterization gives independence. At perfect correlation the orthogonal term vanishes. The diffusion part of $`C`$ can therefore be written as
 
 ```math
 dC\big|_{\mathrm{noise}}

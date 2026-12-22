@@ -119,6 +119,45 @@ class HestonTests(unittest.TestCase):
                 np.testing.assert_allclose(heston_characteristic(u, t, r, p, q),
                                            independent, rtol=2e-10, atol=2e-11)
 
+    def test_fractional_moment_near_upper_endpoint(self):
+        # When rho*xi > kappa, a+d tends to zero as u tends to -i.
+        p = HestonParams(.2, .04, 1., .8, .04)
+        powers = np.array([0., .5, 1-1e-10, 1-1e-12, 1-1e-15, 1.])
+        values = heston_characteristic(-1j*powers, 1., .02, p)
+        np.testing.assert_allclose(values.imag, 0., rtol=0., atol=1e-15)
+        # Jensen: E[(S_T/S_0)^b] <= E[S_T/S_0]^b, 0 <= b <= 1.
+        self.assertTrue(np.all(values.real <= np.exp(.02*powers) + 2e-15))
+        self.assertEqual(values[0], 1)
+        np.testing.assert_allclose(values[-2:], math.exp(.02), rtol=0., atol=2e-15)
+        # A horizontal approach creates a large g. Unused Taylor terms
+        # must not overflow during vectorized log1p evaluation.
+        with np.errstate(over="raise", invalid="raise", divide="raise"):
+            edge = heston_characteristic(1e-100-1j, 1., .02, p)
+        self.assertAlmostEqual(edge, math.exp(.02), places=13)
+
+    def test_transform_across_rationalization_switch(self):
+        # Re(a) changes sign at the pricing contour Im(u) = -1/2.
+        p = HestonParams(.4, .04, 1., .8, .04)
+        u = np.array([.7-1j*b for b in (0., .5-1e-9, .5, .5+1e-9, 1.)]
+                     + [0j, -.5j, -1j, 1e-12-1j])
+        t, r, q = 2., .03, .01
+
+        def rhs(time, state):
+            d = state[u.size:]
+            return np.concatenate([p.kappa*p.theta*d,
+                                   .5*p.xi**2*d*d+(p.rho*p.xi*1j*u-p.kappa)*d
+                                   -.5*u*(u+1j)])
+
+        solution = solve_ivp(rhs, (0, t), np.zeros(2*u.size, dtype=complex),
+                             method="DOP853", rtol=1e-12, atol=1e-14)
+        self.assertTrue(solution.success)
+        c, d = np.split(solution.y[:, -1], 2)
+        expected = np.exp(1j*u*(r-q)*t+c+d*p.v0)
+        actual = heston_characteristic(u, t, r, p, q)
+        np.testing.assert_allclose(actual, expected, rtol=0., atol=5e-13)
+        np.testing.assert_allclose(heston_characteristic(-u.conj(), t, r, p, q),
+                                   actual.conj(), rtol=0., atol=5e-14)
+
     def test_deterministic_variance_and_small_xi_limit(self):
         p = HestonParams(2, .04, 0, -.7, .09)
         t = 1.7

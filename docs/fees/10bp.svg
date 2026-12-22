@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="768" height="416" viewBox="0 0 768 416" role="img">
+<title>Terminal RMSE difference for two samples at a 10 bp fee</title>
+<desc>Positive values favor less frequent hedging. Negative values favor trading every step.</desc>
+<rect width="768" height="416" fill="#ffffff"/>
+<g font-family="DejaVu Sans, Arial, sans-serif" fill="#102741">
+<text x="24" y="34" font-size="23" font-weight="bold">Terminal RMSE difference</text>
+<text x="24" y="59" font-size="15" fill="#475e76">Every step minus every fourth step, in currency units</text>
+<text x="742" y="39" text-anchor="end" font-size="23" font-weight="bold">10 bp</text>
+<rect x="84" y="91" width="480" height="110" fill="#f3f6fb"/>
+<rect x="84" y="201" width="480" height="110" fill="#f7fafb"/>
+<path d="M84 311.0 H564" stroke="#dce5ee" stroke-width="1.5"/>
+<text x="72" y="316.0" font-size="15" text-anchor="end" fill="#475e76">-0.20</text>
+<path d="M84 256.0 H564" stroke="#dce5ee" stroke-width="1.5"/>
+<text x="72" y="261.0" font-size="15" text-anchor="end" fill="#475e76">-0.10</text>
+<path d="M84 201 H564" stroke="#a0b2c7" stroke-width="1.5"/>
+<text x="72" y="206" font-size="15" text-anchor="end" fill="#475e76">0</text>
+<path d="M84 146.0 H564" stroke="#dce5ee" stroke-width="1.5"/>
+<text x="72" y="151.0" font-size="15" text-anchor="end" fill="#475e76">+0.10</text>
+<path d="M84 91.0 H564" stroke="#dce5ee" stroke-width="1.5"/>
+<text x="72" y="96.0" font-size="15" text-anchor="end" fill="#475e76">+0.20</text>
+<text x="84" y="334" font-size="15" text-anchor="middle" fill="#475e76">0</text>
+<text x="204" y="334" font-size="15" text-anchor="middle" fill="#475e76">5</text>
+<text x="324" y="334" font-size="15" text-anchor="middle" fill="#475e76">10</text>
+<text x="444" y="334" font-size="15" text-anchor="middle" fill="#475e76">15</text>
+<text x="564" y="334" font-size="15" text-anchor="middle" fill="#475e76">20</text>
+<text x="324" y="356" text-anchor="middle" font-size="15" fill="#475e76">One-way fee in basis points</text>
+<path d="M324 85 V315" stroke="#102741" stroke-width="1.5" stroke-dasharray="4 4"/>
+<text x="586" y="144" font-size="16" font-weight="bold">Every fourth step</text>
+<text x="586" y="165" font-size="15" fill="#475e76">has lower error</text>
+<text x="586" y="252" font-size="16" font-weight="bold">Every step</text>
+<text x="586" y="273" font-size="15" fill="#475e76">has lower error</text>
+<polyline points="84,268.44 90,267.57 96,266.66 102,265.72 108,264.74 114,263.73 120,262.69 126,261.61 132,260.50 138,259.36 144,258.18 150,256.97 156,255.73 162,254.46 168,253.15 174,251.82 180,250.45 186,249.05 192,247.62 198,246.16 204,244.67 210,243.15 216,241.60 222,240.01 228,238.40 234,236.76 240,235.09 246,233.39 252,231.67 258,229.91 264,228.12 270,226.31 276,224.47 282,222.60 288,220.71 294,218.79 300,216.84 306,214.87 312,212.86 318,210.84 324,208.78 330,206.71 336,204.60 342,202.48 348,200.32 354,198.15 360,195.94 366,193.72 372,191.47 378,189.20 384,186.90 390,184.59 396,182.25 402,179.88 408,177.50 414,175.09 420,172.66 426,170.21 432,167.74 438,165.25 444,162.74 450,160.21 456,157.66 462,155.08 468,152.49 474,149.88 480,147.25 486,144.61 492,141.94 498,139.25 504,136.55 510,133.83 516,131.09 522,128.34 528,125.56 534,122.77 540,119.97 546,117.14 552,114.30 558,111.45 564,108.58" stroke="#2556db" stroke-width="3.5" fill="none"/>
+<circle cx="324" cy="208.78" r="6.5" stroke="#fff" stroke-width="2.5" fill="#2556db"/>
+<path d="M104 390 h42" stroke="#2556db" stroke-width="4"/>
+<text x="158" y="396" font-size="17">Baseline</text>
+<text x="339" y="396" font-size="18" text-anchor="end" font-weight="bold">-0.0142</text>
+<polyline points="84,285.84 90,284.95 96,284.03 102,283.07 108,282.08 114,281.06 120,280.00 126,278.91 132,277.79 138,276.63 144,275.44 150,274.21 156,272.96 162,271.67 168,270.35 174,269.00 180,267.61 186,266.20 192,264.75 198,263.28 204,261.77 210,260.23 216,258.66 222,257.06 228,255.43 234,253.77 240,252.09 246,250.37 252,248.62 258,246.85 264,245.05 270,243.22 276,241.36 282,239.47 288,237.56 294,235.62 300,233.65 306,231.65 312,229.63 318,227.58 324,225.51 330,223.41 336,221.29 342,219.14 348,216.97 354,214.77 360,212.54 366,210.30 372,208.03 378,205.73 384,203.42 390,201.08 396,198.71 402,196.33 408,193.92 414,191.49 420,189.04 426,186.56 432,184.07 438,181.55 444,179.02 450,176.46 456,173.88 462,171.29 468,168.67 474,166.04 480,163.38 486,160.71 492,158.01 498,155.30 504,152.57 510,149.83 516,147.06 522,144.28 528,141.48 534,138.66 540,135.83 546,132.98 552,130.11 558,127.23 564,124.33" stroke="#008e83" stroke-width="3.5" fill="none" stroke-dasharray="9 5"/>
+<circle cx="324" cy="225.51" r="6.5" stroke="#fff" stroke-width="2.5" fill="#008e83"/>
+<path d="M411 390 h42" stroke="#008e83" stroke-width="4" stroke-dasharray="9 5"/>
+<text x="465" y="396" font-size="17">Replication</text>
+<text x="646" y="396" font-size="18" text-anchor="end" font-weight="bold">-0.0446</text>
+</g></svg>

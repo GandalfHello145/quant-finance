@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Volatility Lab · Interactive Heston research</title>
+<meta name="description" content="Rotate a Heston surface, test hedging costs and investigate simulation and calibration error with reproducible synthetic data.">
+<style>/*CSS*/</style>
+</head>
+<body>
+<header><div class="wrap row">
+<a class="brand" href="#surface" aria-label="Volatility Lab home"><svg width="40" height="32" viewBox="0 0 42 32" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M2 12Q10 -5 19 11T39 3M2 19Q10 2 19 18T39 10M2 26Q10 9 19 25T39 17"/></svg>Volatility Lab</a>
+<div class="links"><a id="paper" href="https://github.com/GandalfHello145/quant-finance/blob/main/paper/article.pdf"><svg viewBox="0 0 24 24"><path d="M5 2h10l4 4v16H5z M14 2v5h5M9 12h6M9 16h6"/></svg>Paper</a>
+<a href="https://github.com/GandalfHello145/quant-finance"><svg viewBox="0 0 24 24"><path d="M9 21v-4c-4-1-6-2-6-7a6 6 0 0 1 1-3L4 3l4 1a15 15 0 0 1 8 0l4-1v4a6 6 0 0 1 1 3c0 5-2 6-6 7v4M9 20c-4 0-5-1-6-3"/></svg>GitHub</a></div>
+</div></header>
+<main class="wrap">
+<nav aria-label="Experiments">
+<a href="#surface"><svg viewBox="0 0 24 24"><path d="m2 8 10-5 10 5-10 5zM2 12l10 5 10-5M2 16l10 5 10-5"/></svg>Volatility surface</a>
+<a href="#hedging"><svg viewBox="0 0 24 24"><path d="M2 19q8-1 10-6t10-9M2 7q8 1 10 5t10 6"/></svg>Hedging costs</a>
+<a href="#sampling"><svg viewBox="0 0 24 24"><path d="M2 12h20M6 4v16M3 4h6M3 20h6M17 7v10M14 7h6M14 17h6"/></svg>Monte Carlo</a>
+<a href="#calibration"><svg viewBox="0 0 24 24"><path d="M3 6h3m5 0h10M3 17h10m5 0h3"/><circle cx="8.5" cy="6" r="2.5"/><circle cx="15.5" cy="17" r="2.5"/></svg>Calibration</a>
+</nav>
+<noscript>The lab uses local JavaScript for the charts. Open the paper above for the full static study.</noscript>
+<section class="experiment">
+<div class="intro"><div class="kicker"><i></i> Heston model <span>/</span> Synthetic data</div>
+<h1 id="title"></h1><p id="description"></p></div>
+<div class="plot">
+<div class="toolbar row"><div id="views" class="switch"></div>
+<div class="tools">
+<button id="reset" title="Reset experiment" aria-label="Reset experiment"><svg viewBox="0 0 24 24"><path d="M4 10a8 8 0 1 1 1 7M4 4v6h6"/></svg></button>
+<button id="save" title="Download chart as PNG" aria-label="Download chart as PNG"><svg viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M4 16v4h16v-4"/></svg></button>
+</div></div>
+<canvas id="chart" role="img"></canvas>
+<div id="caption"></div>
+</div>
+<div class="panel">
+<div id="controls"></div>
+<div class="stats" id="stats" aria-live="polite"></div>
+</div>
+</section>
+<section class="reading">
+<div><h2 id="question"></h2><p id="note"></p></div>
+<div class="try"><h3>Try it</h3><div id="examples"></div></div>
+</section>
+<details id="math"><summary>Mathematics &amp; assumptions</summary><div id="method"></div></details>
+<footer class="row"><span>Stochastic Volatility Research Lab</span>
+<div class="links"><a id="data">Chart data (CSV)</a><a href="https://github.com/GandalfHello145/quant-finance/tree/main/notebooks">Notebooks</a><a id="theory">Derivation</a></div></footer>
+</main>
+<script>const data=/*DATA*/;</script>
+<script>/*JS*/</script>
+</body></html>

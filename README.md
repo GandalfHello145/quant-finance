@@ -1,22 +1,43 @@
 # Stochastic Volatility Research Lab
 
-[Read the 22-page article](paper/article.pdf) · [LaTeX source](paper/article.tex) · [Run the notebooks](notebooks/) · [Baseline report](research/baseline/report.md)
+[![Volatility Lab · Open the interactive Heston research site](lab/cover.svg)](https://heston-volatility-lab.gandalf145.chatgpt.site/)
 
-**When does frequent hedging pay?** Consider a writer who sells a one-year
-at-the-money call for 8.33579 and hedges with stock. Trading every step
-reduces the root mean squared terminal error at zero cost. At a one-way
-fee of 20 basis points, trading every fourth step wins in both simulations.
+**[Open the interactive lab](https://heston-volatility-lab.gandalf145.chatgpt.site/)** · [Research article (PDF)](paper/article.pdf) · [LaTeX source](paper/article.tex) · [Notebooks](#notebooks) · [Results](research/baseline/report.md)
 
-![Four schedules and the paired differences in squared error across fees](paper/frontier.svg)
+What changes when a trader pays to hedge? Start with a synthetic one-year
+call worth **8.33579**. Vary the trading fee, inspect its implied volatility,
+or trace the price back to the mathematics and the code.
 
-The left panel compares fixed-volatility Black–Scholes hedges on 8,192
-synthetic Heston paths. The right panel subtracts squared errors on the
-same path before averaging. Below zero, trading every step wins.
-The fitted crossing moves from **10.92 bp** to **12.76 bp** on a fresh
-stream of 8,192 paths. Shading shows pointwise 95% normal intervals for
-the difference. The crossing depends on this model, grid and error metric.
+| Explore in your browser | Try this |
+|---|---|
+| [Volatility surface](https://heston-volatility-lab.gandalf145.chatgpt.site/#surface) | Rotate the surface and change strike or maturity across 1,342 contracts. Select **Smile** to see a single maturity. |
+| [Hedging costs](https://heston-volatility-lab.gandalf145.chatgpt.site/#hedging) | Set a fee of 12 basis points. Switch between **Baseline** and **Replication** to see the schedules change rank. |
+| [Monte Carlo](https://heston-volatility-lab.gandalf145.chatgpt.site/#sampling) | Compare four confidence intervals, then check whether doubling the grid from 32 to 64 steps moves the estimate closer to the reference. |
+| [Calibration](https://heston-volatility-lab.gandalf145.chatgpt.site/#calibration) | Select **Fit 3**. Compare the change in mean reversion with the error on unseen contracts. |
 
-[Proof and numerical results](paper/article.pdf) · [Curve coefficients](paper/frontier.csv) · [Experiment code](scripts/hedge_frontier.py)
+The browser lab uses synthetic data. You can also [download the standalone lab](https://github.com/GandalfHello145/quant-finance/raw/refs/heads/main/lab/index.html) and open it offline. No Python installation or API key is needed to explore the results.
+
+## Try a hedge on GitHub
+
+Choose a one-way trading fee to compare hedging every step with hedging every fourth step.
+
+**[0 bp](docs/fees/0bp.md)** · **[10 bp](docs/fees/README.md)** · **[12 bp](docs/fees/12bp.md)** · **[20 bp](docs/fees/20bp.md)**
+
+<details>
+<summary><strong>Why do the two runs disagree at 12 bp?</strong></summary>
+
+![Four hedge schedules and paired differences in squared error across fees](paper/frontier.svg)
+
+The left panel compares four schedules on the same 8,192 simulated paths.
+The right panel subtracts squared errors within each path before averaging.
+Below zero, trading every step wins. The estimated crossover shifts from
+**10.92 bp** to **12.76 bp** on a fresh sample. A fee of 12 bp falls between
+them. Shading gives pointwise 95% normal intervals for the mean difference.
+The crossover depends on the paths, model, grid and error metric.
+
+[Proof](paper/article.pdf) · [Coefficients](paper/frontier.csv) · [Experiment](scripts/hedge_frontier.py)
+
+</details>
 
 ## Follow the calculation
 
@@ -149,9 +170,19 @@ contains the computed tables and six vector figures. The
 - [03 — Multilevel and hedging](notebooks/03_multilevel_and_hedging.ipynb):
   telescoping corrections, self-financing strategies and fractional-tail ES.
 
-The notebooks contain executed text outputs and mathematical exercises. Open
+The notebooks include worked examples, exercises and static results for GitHub.
+Run the cells in a trusted Jupyter session to enable the offline sliders. Open
 with Jupyter after `pip install -e '.[notebooks]'`, or reproduce the supplied
 plain-Python cells with `python scripts/execute_notebooks.py`.
+
+## Rebuild the interactive lab
+
+Run `make lab` to bundle the HTML, CSS, JavaScript and checked-in numerical
+tables into [one portable file](lab/index.html). Open it in your browser.
+To recalculate the dense surface with the Python pricer, use `make lab-grid`.
+The original 28 benchmark contracts are checked against this grid in the test
+suite. The remaining views read the saved research tables. The public site
+is a published copy of the bundle and is updated separately.
 
 ## Reproduce the article
 
