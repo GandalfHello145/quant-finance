@@ -34,6 +34,15 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Render Markdown and notebook formulas with MathJax
+        shell: bash
+        run: |
+          npm install --prefix "$RUNNER_TEMP/mathjax" --no-save --ignore-scripts --no-audit --no-fund mathjax-full@3.2.2
+          export NODE_PATH="$RUNNER_TEMP/mathjax/node_modules"
+          python3 scripts/check_math.py --json | node scripts/check_math.cjs
       - run: sudo apt-get update && sudo apt-get install -y texlive-latex-extra
       - run: make math-check article
       - uses: actions/upload-artifact@v4

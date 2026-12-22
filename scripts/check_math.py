@@ -1,4 +1,5 @@
-"""Compile each math fragment in a standard AMS article context."""
+"""Compile all math fragments with pdfLaTeX or emit them for MathJax."""
+import argparse
 import json
 from pathlib import Path
 import re
@@ -31,10 +32,24 @@ def fragments():
 
 
 def main():
-    lines = [r'\documentclass{article}\usepackage{amsmath,amssymb}\begin{document}']
-    for i, (path, display, formula) in enumerate(fragments(), 1):
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--json', action='store_true',
+                        help='send the same formulas to scripts/check_math.cjs')
+    args = parser.parse_args()
+    formulas = list(fragments())
+    if not formulas:
+        raise ValueError('No math expressions found')
+    for path, _, formula in formulas:
+        if not formula.strip():
+            raise ValueError(f'Empty math expression in {path}')
         if re.search(r'<[a-zA-Z]', formula):
             raise ValueError(f'HTML-like comparison in {path}: {formula}')
+    if args.json:
+        print(json.dumps([dict(path=str(path), display=display, formula=formula)
+                          for path, display, formula in formulas]))
+        return
+    lines = [r'\documentclass{article}\usepackage{amsmath,amssymb}\begin{document}']
+    for i, (path, display, formula) in enumerate(formulas, 1):
         left, right = (r'\[', r'\]') if display else (r'\(', r'\)')
         lines.append(r'\typeout{' + str(path) + f' expression {i}' + '}'
                      + left + formula + right + r'\par')
