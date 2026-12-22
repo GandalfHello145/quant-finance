@@ -1,0 +1,253 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=28mm,top=25mm,bottom=26mm]{geometry}
+\usepackage{amsmath,amssymb,amsthm,booktabs}
+\usepackage[hidelinks]{hyperref}
+\hypersetup{pdftitle={Hedging errors and simulation benchmarks in the Heston model},pdfauthor={Bakir Nahi}}
+\newcommand{\E}{\mathbb E}
+\newcommand{\Var}{\operatorname{Var}}
+\newcommand{\SE}{\operatorname{SE}}
+\newcommand{\ES}{\operatorname{ES}}
+\newcommand{\VaR}{\operatorname{VaR}}
+\newcommand{\repo}[2]{\href{https://github.com/GandalfHello145/quant-finance/blob/main/#1}{#2}}
+\setlength{\emergencystretch}{1em}
+\setlength{\parindent}{1.4em}
+\widowpenalty=10000
+\clubpenalty=10000
+\raggedbottom
+\title{Hedging errors and simulation benchmarks\\in the Heston model}
+\author{Bakir Nahi}
+\date{}
+\begin{document}
+\maketitle
+
+\section{Residual variance of a stock hedge}
+A call on a non-dividend-paying stock has strike \(K\), time to expiry
+\(\tau=T-t>0\) and value \(C(t,s,v)\). Write \(\Phi\) for the standard
+normal distribution function. The \repo{src/svlab/hedging.py}{hedging code}
+offers two approximations based on the Black--Scholes delta
+\[
+ \delta_{\rm BS}(t,s;\sigma)=\Phi\!\left(
+ \frac{\log(s/K)+(r+\sigma^2/2)\tau}{\sigma\sqrt{\tau}}\right).
+\]
+One holds \(\sigma\) fixed. The other sets \(\sigma=\sqrt{v_t^+}\) at
+each trade. For zero volatility the code uses the slope of
+\((s-Ke^{-r\tau})^+\), with the convention \(1/2\) at the kink.
+A third choice estimates the Heston partial derivative at fixed variance by
+\[
+ \delta_{\rm H}=\frac{C(t,s+b,v)-C(t,s-b,v)}{2b},
+ \qquad b=10^{-3}s\ \text{by default}.
+\]
+This requires two Fourier valuations per observation. Both integration
+and differencing errors can affect the estimate near expiry.
+
+\paragraph{Projection onto the stock.}
+Consider the continuous-time, frictionless limit. Suppose \(C\) is
+sufficiently smooth in the interior, satisfies the pricing equation and
+admits locally square-integrable diffusion terms. By It\^o's formula,
+for a self-financing portfolio \(V\) holding \(\delta\) shares,
+\begin{align*}
+ dC &= rC\,dt+C_s S\sqrt v\,dW^S+C_v\xi\sqrt v\,dW^v,\\
+ dV &= \delta\,dS+r(V-\delta S)\,dt=rV\,dt+\delta S\sqrt v\,dW^S,\\
+ d(V-C)&=r(V-C)\,dt+\sqrt v\big[(\delta-C_s)S\,dW^S-\xi C_v\,dW^v\big].
+\end{align*}
+At \(\delta=C_s\), the discounted error still has diffusion
+\(-e^{-rt}\xi C_v\sqrt v\,dW^v\). As
+\(d\langle W^S,W^v\rangle_t=\rho\,dt\), the instantaneous variance rate
+of the undiscounted error is
+\begin{align*}
+ \mathcal V(\delta)
+ &=v\big[S^2(\delta-C_s)^2-2\rho\xi S(\delta-C_s)C_v+\xi^2C_v^2\big]\\
+ &=v\big[(S(\delta-C_s)-\rho\xi C_v)^2+(1-\rho^2)\xi^2C_v^2\big].
+\end{align*}
+For \(S,v>0\), the unique minimizer is \(\delta=C_s+\rho\xi C_v/S\).
+The residual rate \(v(1-\rho^2)\xi^2C_v^2\) is positive whenever
+\(|\rho|<1\) and \(\xi C_v\ne0\). This local minimum gives a theoretical
+benchmark for the discrete strategies.
+
+\clearpage
+\section{Hedging losses and fractional tail mass}
+Let \(\Pi_i\) be terminal profit for the writer on path \(i\), after
+liquidation and payment of the claim. The cash recursion appears in
+Appendix A of the \repo{paper/supplement.pdf}{mathematical supplement}.
+Let \(L_i=-\Pi_i\) and order these losses as
+\(L_{(1)}\leq\cdots\leq L_{(n)}\). For \(0<\alpha<1\), write
+\begin{align*}
+ F_n(x)&=\frac1n\sum_{i=1}^{n}\mathbf 1_{\{L_i\leq x\}},&
+ Q_n(u)&=\inf\{x:F_n(x)\geq u\},\quad 0<u\leq 1,\\
+ \VaR_\alpha&=Q_n(\alpha)=L_{(\lceil n\alpha\rceil)},&
+ \ES_\alpha&=\frac{1}{1-\alpha}\int_\alpha^1 Q_n(u)\,du.
+\end{align*}
+Profitable outcomes have negative loss. The
+\repo{src/svlab/risk.py}{implementation} keeps this sign even when the
+whole upper tail is negative. Its interpolated profit quantiles are
+reported separately.
+
+\paragraph{Evaluation of the integral.}
+Let \(\ell_i=L_{(n+1-i)}\) be the \(i\)-th largest loss, and set
+\[
+ a=n(1-\alpha),\qquad m=\lfloor a\rfloor,\qquad \beta=a-m.
+\]
+The graph of \(Q_n\) consists of steps of width \(1/n\), with tied
+observations forming adjoining steps at the same height. Starting at
+one and integrating to the left covers \(m\) full steps and a fraction
+\(\beta\) of the next. Hence
+\[
+ \int_\alpha^1 Q_n(u)\,du
+ =\frac1n\sum_{i=1}^m\ell_i+\frac{\beta}{n}\ell_{m+1},
+ \qquad
+ \ES_\alpha=\frac{\sum_{i=1}^m\ell_i+\beta\ell_{m+1}}{a}.
+\]
+The sum is empty if \(m=0\). In that case the estimate depends on
+one observation. An integral number of steps gives \(\beta=0\).
+For a general treatment of distributions with atoms see
+\href{https://doi.org/10.1016/S0378-4266(02)00271-6}{Rockafellar and Uryasev (2002)}
+and \href{https://arxiv.org/abs/cond-mat/0104295}{Acerbi and Tasche (2001)}.
+
+\paragraph{Example.}
+For losses \(0,1,2,10\) and \(\alpha=0.625\), the tail contains
+\(1.5\) observations in units of empirical mass. Thus
+\[
+ \VaR_{0.625}=2,\qquad
+ \ES_{0.625}=\frac{10+0.5(2)}{1.5}=\frac{22}{3}.
+\]
+Averaging all losses at least as large as the quantile would give
+\((2+10)/2=6\) and assign too much mass to the boundary.
+
+\paragraph{Sampling units.}
+For \(n\geq2\) independent paths of finite variance, the reported
+root mean squared error and estimated standard error of mean profit are
+\[
+ \mathrm{RMSE}=\sqrt{\frac1n\sum_{i=1}^n\Pi_i^2},\qquad
+ \widehat{\SE}(\bar\Pi)=
+ \sqrt{\frac{1}{n(n-1)}\sum_{i=1}^n(\Pi_i-\bar\Pi)^2}.
+\]
+For a single observation the code stores zero for the standard deviation
+and standard error by convention. No sampling precision can be inferred
+from this value. The tail estimates are reported without confidence
+intervals. With dependent paths the variance calculation must reflect
+the sampling design.
+
+\clearpage
+\section{Antithetic simulation in C++}
+The \repo{cpp/include/heston.hpp}{C++20 implementation} evolves the
+non-dividend-paying stock and its variance under the pricing measure,
+\[
+ dS_t=rS_t\,dt+S_t\sqrt{v_t}\,dW_t^S,\qquad
+ dv_t=\kappa(\theta-v_t)\,dt+\xi\sqrt{v_t}\,dW_t^v .
+\]
+For \(m\) steps set \(h=T/m\), \(x_n=\log S_n\), and
+\(v_n^+=\max(v_n,0)\). For each interval draw fresh independent
+standard normal variates \(Z_n^v,Z_n^\perp\). The updates are
+\begin{align*}
+ Z_n^S&=\rho Z_n^v+\sqrt{1-\rho^2}Z_n^\perp,\\
+ x_{n+1}&=x_n+(r-v_n^+/2)h+\sqrt{v_n^+h}\,Z_n^S,\\
+ v_{n+1}&=v_n+\kappa(\theta-v_n^+)h+\xi\sqrt{v_n^+h}\,Z_n^v .
+\end{align*}
+The last line retains the raw state \(v_n\) even if it is negative.
+Both updates use the same starting variance. This is the full-truncation
+convention of \href{https://doi.org/10.1080/14697680802392496}{Lord,
+Koekkoek and van Dijk (2010)}. Conditional on the past \(\mathcal F_n\),
+\[
+ \E[S_{n+1}\mid\mathcal F_n]
+ = S_n e^{(r-v_n^+/2)h}
+   \E[e^{\sqrt{v_n^+h} Z_n^S}\mid\mathcal F_n]
+ =S_n e^{rh}.
+\]
+Iterating gives \(\E[e^{-rT}S_m]=S_0\). This identity tests the stock
+update even when the distribution of \(S_m\) carries discretization error.
+
+\paragraph{Online moments.}
+The second path of a pair negates both normal drivers on every interval.
+For \(2N\) paths and discounted payoffs \(P_i^+,P_i^-\), the independent
+observations are \(Y_i=(P_i^++P_i^-)/2\), \(1\leq i\leq N\).
+Their variance includes the within-pair covariance. Starting from
+\(\bar Y_0=M_{2,0}=0\), \href{https://doi.org/10.1080/00401706.1962.10490022}{Welford's
+recursion} gives
+\[
+ d_n=Y_n-\bar Y_{n-1},\qquad
+ \bar Y_n=\bar Y_{n-1}+\frac{d_n}{n},\qquad
+ M_{2,n}=M_{2,n-1}+d_n(Y_n-\bar Y_n).
+\]
+Indeed, expanding the first \(n-1\) squared deviations around their old
+mean adds \((n-1)d_n^2/n^2\). The new point adds
+\((n-1)^2d_n^2/n^2\). Their sum is \(d_n(Y_n-\bar Y_n)\).
+For \(N\geq2\), the sample variance and nominal 95\% interval are
+\[
+ s_Y^2=\frac{M_{2,N}}{N-1},\qquad
+ \bar Y_N\pm1.959963984540054\,\frac{s_Y}{\sqrt N}.
+\]
+This normal approximation requires finite pair variance and a sufficiently
+large number of pairs. It concerns the fixed-grid expectation. The
+discounted-stock diagnostic uses the same pairing.
+
+\paragraph{Cross-language checks.}
+For independent runs with the same target, the standard error of the
+price difference is estimated by
+\(\sqrt{\widehat{\SE}_{\mathrm{C++}}^2+\widehat{\SE}_{\mathrm{Python}}^2}\).
+The \repo{tests/test_cpp_parity.py}{regression tests} allow five such
+standard errors of separation. This seeded tolerance does not measure
+the common grid bias.
+
+\clearpage
+\section{An exact test of the time grid}
+When \(\xi=0\), the variance satisfies an ordinary differential equation.
+For \(\kappa>0\), its solution and the integrated variance are
+\[
+ v(t)=\theta+(v_0-\theta)e^{-\kappa t},\qquad
+ I_T=\theta T+(v_0-\theta)\frac{1-e^{-\kappa T}}{\kappa}.
+\]
+For \(\kappa=0\), \(I_T=v_0T\). The code uses
+\(g=-\mathrm{expm1}(-\kappa T)/(\kappa T)\), continued by \(g(0)=1\),
+and evaluates \(T[v_0g+\theta(1-g)]\) to avoid cancellation.
+
+Let \(\phi\) and \(\Phi\) be the standard normal density and distribution
+function. With deterministic integrated variance \(I>0\), the terminal log
+return is normal with mean \(rT-I/2\) and variance \(I\). By Section 6
+of the \repo{paper/supplement.pdf}{supplement}, the call price is
+\[
+ C(I)=S_0\Phi(d_1)-Ke^{-rT}\Phi(d_2),\qquad
+ d_1=\frac{\log(S_0/K)+rT+I/2}{\sqrt I},\quad d_2=d_1-\sqrt I .
+\]
+At \(I=0\) the price is \((S_0-Ke^{-rT})^+\).
+When \(v_0=\theta\) or \(\kappa=0\), the exact and discrete terminal
+laws coincide at every grid size.
+
+\paragraph{Signed bias.}
+Suppose \(0<\kappa h\leq1\). The deterministic Euler update is a convex
+combination of \(v_n\) and \(\theta\), so truncation is inactive.
+Iteration gives \(v_n=\theta+(v_0-\theta)(1-\kappa h)^n\). Summing
+the variances of the independent log increments yields
+\[
+ I_m=h\sum_{n=0}^{m-1} v_n
+ =\theta T+(v_0-\theta)\frac{1-(1-\kappa T/m)^m}{\kappa}.
+\]
+The exact expectation on the grid is \(C(I_m)\). Since
+\((1-\kappa T/m)^m<e^{-\kappa T}\) and
+\(C'(I)=S_0\phi(d_1)/(2\sqrt I)>0\) for \(I>0\), the bias has the
+sign of \(v_0-\theta\). The derivative follows from
+\(S_0\phi(d_1)=Ke^{-rT}\phi(d_2)\). Expanding the logarithm at fixed
+\(T\) gives \((1-\kappa T/m)^m=e^{-\kappa T}
+(1-\kappa^2T^2/(2m)+O(m^{-2}))\). Hence for \(I_T>0\),
+\[
+ \lim_{m\to\infty}m[C(I_m)-C(I_T)]
+ =\frac{S_0\phi(d_1(I_T))}{4\sqrt{I_T}}\,
+   (v_0-\theta)\kappa T^2 e^{-\kappa T}.
+\]
+
+\paragraph{Example.}
+For \(S_0=K=100\), \(T=1\), \(r=0.02\), \(\kappa=2\), \(\theta=0.04\)
+and \(v_0=0.09\), the exact price is \(10.801293\). The scaled bias tends
+to \(0.532494\). Each entry below is an analytic value.
+\begin{center}
+\begin{tabular}{@{}rrrr@{}}
+\toprule
+Steps \(m\) & \(I_m\) & \(C(I_m)\) & \(m[C(I_m)-C(I_T)]\)\\
+\midrule
+4   &0.06343750&10.943530&0.568948\\
+16  &0.06204832&10.835205&0.542594\\
+64  &0.06172290&10.809652&0.535034\\
+128 &0.06166962&10.805463&0.533765\\
+\bottomrule
+\end{tabular}
+\end{center}
+\end{document}

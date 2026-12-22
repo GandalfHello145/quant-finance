@@ -1,0 +1,751 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=30mm,top=26mm,bottom=27mm]{geometry}
+\usepackage{amsmath,amssymb,amsthm,booktabs,tikz}
+\usepackage{microtype}
+\linespread{1.105}
+\usepackage[hidelinks]{hyperref}
+\hypersetup{pdftitle={Hedge rankings at fixed total trading cost},pdfauthor={Bakir Nahi}}
+\newcommand{\E}{\mathbb E}
+\newcommand{\Prob}{\mathbb P}
+\newcommand{\ind}{\mathbf 1}
+\newcommand{\TV}{\mathrm{TV}}
+\newcommand{\pos}[1]{(#1)_{+}}
+\newtheorem{theorem}{Theorem}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\setlength{\emergencystretch}{1.2em}
+\setlength{\parindent}{1.4em}
+\setlength{\abovecaptionskip}{7pt}
+\widowpenalty=10000
+\clubpenalty=10000
+\raggedbottom
+\title{Hedge rankings at fixed total trading cost}
+\author{Bakir Nahi}
+\date{}
+
+\begin{document}
+\maketitle
+\begin{abstract}
+Two hedges face the same fee at each date. How far can their squared
+errors move apart if their combined bill stays fixed? We derive the exact
+range and show how to recover sharp bounds from incomplete trading
+records. Two dates per reporting period suffice to attain every admissible
+value of the resulting sensitivity. In a separate experiment, shifting a
+periodic hedge by a random offset reduces sensitivity to a common
+fee pattern by 91.5\% after refitting on independent pilot paths.
+Sensitivity to fees chosen with hindsight
+barely changes. The experiment uses simulated Heston paths.
+\end{abstract}
+
+\section{A comparison of two trading records}
+
+A desk compares a hedge adjusted daily with one adjusted every fourth
+day. An average spread conceals whether the expensive days coincided
+with the second hedge's trades. Even the combined amount paid by the
+two accounts leaves this question open. We ask how the answer affects
+the ranking, holding the observed trades fixed throughout.
+
+The distinction matters even with incomplete data. Section 4 asks what
+a quarterly record tells us about a daily fee stress. Section 8 compares
+those bounds with the different experiment of fixing a fee per quarter.
+
+A call writer receives \(C_0\) at time zero. Fix one stock path on
+\(0=t_0<\cdots<t_m=T\), a constant financing rate \(r\), no dividends,
+and a payoff \(F\) at expiry. For hedge A, let \(\delta_j\) be the shares
+held over interval \(j\), with \(\delta_{-1}=\delta_m=0\). Write
+\begin{equation}\label{eq:cash}
+ Q_j=e^{r(T-t_j)}S_j(\delta_j-\delta_{j-1}),\qquad
+ X=e^{rT}C_0-F-\sum_{j=0}^m Q_j,\qquad a_j=10^{-4}|Q_j|.
+\end{equation}
+Thus \(a_j\) is the cost at expiry of one basis point (bp) at date \(j\).
+Entry and liquidation both count. Use \(Y,b_j\) for hedge B, and write
+\[
+ A=\sum_j a_j,\quad B=\sum_j b_j,\quad w=a+b,\quad
+ d=b-a,\quad W=A+B.
+\]
+At a flat fee \(f>0\), terminal errors are \(x=X-fA\) and \(y=Y-fB\).
+We use \(G=y^2-x^2\), so a positive gap favours A. The order of
+subtraction is the reverse of that in the
+\href{https://github.com/GandalfHello145/quant-finance/blob/main/paper/article.pdf}{companion frequency study}.
+
+\newpage
+\section{Which rankings survive a change of fees?}
+
+\begin{definition}
+A \emph{budget-preserving change} of size at most \(h\) charges both
+hedges \(f+h u_j\) bp at date \(j\), where \(0\le h\le f\) and
+\[
+ \mathcal U=\{u\in[-1,1]^{m+1}:w^\top u=0\}.
+\]
+\end{definition}
+
+The budget is the sum of the two financed bills on this path. Fixing both
+bills individually would leave both errors unchanged. A time average of
+posted rates would ignore trade sizes. Here each comparison has its own
+budget, so pairwise stress tests need not rank three policies consistently.
+
+\begin{theorem}\label{th:range}
+Write \(\Gamma=\max_{u\in\mathcal U}d^\top u\). The set of attainable
+squared-error gaps is exactly
+\begin{equation}\label{eq:range}
+ \bigl[G-h|x+y|\,\Gamma,\ G+h|x+y|\,\Gamma\bigr],
+ \qquad \Gamma=\min_{\lambda\in\mathbb R}
+    \sum_{j=0}^{m}|d_j-\lambda w_j|.
+\end{equation}
+\end{theorem}
+\begin{proof}
+The two errors change to \(x'=x-ha^\top u\) and \(y'=y-hb^\top u\).
+Since \(x'+y'=x+y\), subtraction of squares gives
+\[
+ (y')^2-(x')^2=(x+y)(y-x-hd^\top u)=G-h(x+y)d^\top u.
+\]
+The image of the compact, convex, symmetric set \(\mathcal U\) under
+\(d^\top\) is \([-\Gamma,\Gamma]\). For every \(\lambda\),
+\(d^\top u=(d-\lambda w)^\top u\le\sum_j|d_j-\lambda w_j|\).
+Ignore zero weights. If none remain the claim is immediate. Otherwise
+choose a weighted median \(\lambda\) of \(z_j=d_j/w_j\) under masses
+\(w_j\). Write \(W_+,W_-,W_0\) for the weights above, below and at the
+median. Choose an observed median, so \(W_0>0\). Set \(u_j\) equal
+to \(1,-1,(W_--W_+)/W_0\) on the three sets. Both tail weights are
+at most \(W/2\), hence the last value lies in \([-1,1]\). This choice
+balances the budget and attains the upper bound.
+\end{proof}
+
+Two features eliminate timing risk. If \(x=-y\), the two squared errors
+remain tied for every admissible change. If \(A,B>0\), then \(\Gamma=0\)
+exactly when \(a/A=b/B\). Indeed, vanishing absolute residuals imply
+\(b-a=\lambda(a+b)\). Summing forces
+\(\lambda=(B-A)/W\), and substitution gives \(Ab=Ba\).
+Conversely proportional records make every residual zero.
+
+\paragraph{A reversal with executed trades.}
+Let \(r=0\), \(S=(100,101,100,101)\), \(C_0=0.60\) and \(F=(S_3-100)^+\).
+A holds half a share on the first interval only, B holds \(0.55\) shares
+on the last only. Their gross errors are \(0.10,0.15\), and
+\(A=0.01005,\ B=0.011055\). At \(f=10\) the errors are
+\(-0.00050,0.03945\). Take \(u=(-1,-1,10/11,10/11)\). At \(h=3\)
+the errors become \(0.02965,0.00930\). The same \(0.03015\) is transferred
+between the accounts. Here \(\Gamma=2A\) and the tie occurs at
+\(0.03995/0.02010\simeq1.988\) bp.
+
+\newpage
+\section{What can be inferred from aggregate turnover?}
+
+Allow unequal fee changes, \(-\ell\le u_j\le s\), where
+\(\ell,s>0\) and \(h\ell\le f\). Denote the positive support by
+\(\Gamma_{\ell,s}\). The negative endpoint of \(d^\top u\) is
+\(-\Gamma_{s,\ell}\). Thus the sign of \(x+y\) matters. Put
+\[
+ \phi_t(z)=s(z-t)^++\ell(t-z)^+,\qquad
+ \Gamma_{\ell,s}=\min_{-1\le t\le1}\sum_{j:w_j>0} w_j\phi_t(z_j).
+\]
+Indeed, the proof of Theorem~\ref{th:range} uses a weighted
+\(s/(\ell+s)\)-quantile now. Off the quantile choose \(s\) above and
+\(-\ell\) below. The inequalities
+\(W_-\le sW/(\ell+s)\), \(W_+\le\ell W/(\ell+s)\) put the balancing
+value \((\ell W_--sW_+)/W_0\) in the allowed interval.
+
+\begin{theorem}\label{th:tv}
+Fix \(A,B>0\) and the total variation distance
+\(\theta=\tfrac12\sum_j |a_j/A-b_j/B|\).
+Over all nonnegative records with these summaries, the sharp bounds are
+\begin{equation}\label{eq:tv}
+ 2AB\theta\min\left\{\frac{\ell}{W-A\theta},\frac{s}{W-B\theta}\right\}
+ \le\Gamma_{\ell,s}\le
+ \min\left\{\frac{2AB\theta(\ell+s)}{W},2A\ell,2Bs\right\}.
+\end{equation}
+\end{theorem}
+\begin{proof}
+Set \(\mu=(B-A)/W\). At \(t=\mu\), the residual
+\(d_j-\mu w_j=2AB(b_j/B-a_j/A)/W\) has positive and negative parts
+of equal total \(2AB\theta/W\). Evaluation at \(\mu,1,-1\) gives the
+three upper bounds. The records
+\[
+ a=A(\theta,1-\theta,0),\qquad b=B(0,1-\theta,\theta)
+\]
+have all nonzero weights at scores in \(\{-1,\mu,1\}\), so a minimizing
+quantile is among these three points. This proves upper sharpness.
+
+For \(\theta>0\), let \(C=\{j:b_j/B>a_j/A\}\) and
+\(\alpha=\sum_{j\in C} w_j/W\). Then
+\[
+ \alpha=\sum_{j\in C}a_j/A+B\theta/W
+ \ \in [B\theta/W,1-A\theta/W].
+\]
+The feasible \(u=k(\ind_C-\alpha\ind)\), with
+\(k=\min\{s/(1-\alpha),\ell/\alpha\}\), gives
+\(d^\top u=2AB\theta k/W\). Minimizing \(k\) on this interval proves
+the lower bound. On two dates this direction exhausts the positive
+feasible ray. Set \(a=A(z,1-z),\ b=B(z+\theta,1-z-\theta)\) with
+\(z=0\) or \(1-\theta\) to reach either endpoint of the interval for
+\(\alpha\). For \(\theta=0\) the support vanishes.
+\end{proof}
+
+These are bounds for exposure records. Prescribing a stock path and a
+particular trading rule can further restrict the attainable records.
+
+For example, set \(A=B=1,\ \ell=s=1,\ \theta=1/2\). The interval is
+\([2/3,1]\). The two-date records \(a=(1,0)\), \(b=(1/2,1/2)\)
+give \(2/3\), whereas \(a=(3/4,1/4)\), \(b=(1/4,3/4)\) give one.
+Thus even known overlap and identical total turnover leave a factor of
+\(3/2\) between two possible sensitivities.
+
+\newpage
+\section{Several reporting periods and a single budget}
+
+Suppose the desk retained \(A_i,B_i,\theta_i\) in each of \(K\) periods.
+Summing the single-period answers imposes an extra budget constraint in
+each period. For example, unit A exposure in the first period and unit B
+exposure in the second give local supports zero and global support two
+when \(\ell=s=1\).
+
+Suppress the period index. Discard empty periods. Let \(Z=z_j\) with
+probability \(w_j/W\) within this period. Then \(\E Z=\mu\) and
+\[
+ p=\frac{A\theta}{W},\quad q=\frac{B\theta}{W},\quad
+ v=\E(Z-\mu)^+=\E(\mu-Z)^+=\frac{2AB\theta}{W^2}.
+\]
+For a one-sided period take \(\theta=0,\ z_-=z_+=\mu=\pm1\) and \(L=R=U=\delta_\mu\).
+Otherwise define \(z_-=\mu-v/(1-q)\) and \(z_+=\mu+v/(1-p)\).
+Consider the following probability laws, with \(\delta_z\) a unit atom:
+\[
+ \begin{aligned}
+ U&=p\delta_{-1}+(1-\theta)\delta_\mu+q\delta_1,\\
+ L&=p\delta_{-1}+(1-p)\delta_{z_+},\qquad
+ R=(1-q)\delta_{z_-}+q\delta_1 .
+ \end{aligned}
+\]
+They have the stated moments since \(v=(1+\mu)p=(1-\mu)q\).
+An atom of mass \(m'\) at \(z\) gives exposures
+\(Wm'(1-z,1+z)/2\), proving feasibility in the original coordinates.
+
+\begin{theorem}\label{th:periods}
+Let \(g_i(t)=\E_{L_i}\phi_t(Z)\) for \(t\ge\mu_i\), and
+\(g_i(t)=\E_{R_i}\phi_t(Z)\) otherwise. With the period summaries fixed,
+the least and greatest possible values of \(\Gamma_{\ell,s}\) are
+\begin{equation}\label{eq:block}
+ \underline\Gamma=\min_{t\in[-1,1]}\sum_i W_i g_i(t),\qquad
+ \overline\Gamma=\min_{t\in[-1,1]}\sum_i W_i\E_{U_i}\phi_t(Z).
+\end{equation}
+\end{theorem}
+\begin{proof}
+For fixed \(t\), linear interpolation of \(\phi_t\) on
+\([-1,\mu]\) and \([\mu,1]\) majorizes it by convexity. The interpolant
+is a linear combination of \(1,(Z-\mu)^+,(\mu-Z)^+\). Its expectation
+is fixed and equals the expectation of \(\phi_t\) under \(U\).
+This gives a simultaneous upper extremizer for every \(t\).
+
+For \(t\ge\mu\) and \(-1<\mu<1\), \(\Prob(Z<\mu)\ge v/(1+\mu)=p\).
+Consequently
+\[
+ \E(Z-t)^+\ge [v-(1-p)(t-\mu)]^+,\qquad
+ \E\phi_t(Z)=\ell(t-\mu)+(\ell+s)\E(Z-t)^+ .
+\]
+The inequality follows by subtracting at most \(t-\mu\) on \(Z>\mu\).
+Equality holds for \(L\). Reflection gives \(R\) on the other side.
+At a minimizer of the lower sum choose the indicated law in each period.
+The pointwise inequality is then an equality at that common minimizer.
+Deterministic periods require no choice.
+\end{proof}
+
+The minimum in the first expression can use different sides of the mean
+in different periods. This is precisely where a single multiplier retains
+information about transfers across reporting boundaries.
+
+\newpage
+\subsection{How many dates are necessary?}
+
+\begin{corollary}\label{co:two}
+With two dates per period, every value in
+\([\underline\Gamma,\overline\Gamma]\) is attainable.
+A period with \(\theta>0\) requires at least two dates.
+\end{corollary}
+\begin{proof}
+The lower construction already uses at most two dates. Take a minimizing
+quantile \(t_*\) for the combined upper construction. For each
+\(\mu_i<t_*\), replace \(U_i\) by \(R_i\), merging its two leftmost
+atoms at their barycentre. Both are strictly below \(t_*\). This preserves
+the mass on each side and the loss at \(t_*\), by linearity there.
+For \(\mu_i>t_*\) merge the two rightmost atoms to obtain \(L_i\).
+
+In a remaining period with \(\mu=t_*\) and \(\theta>0\), use masses
+\(\alpha,1-\alpha\) at \(\mu+v/\alpha,\mu-v/(1-\alpha)\), for
+\(q\le\alpha\le1-p\). The loss at \(t_*\) stays \((\ell+s)v\).
+This permits every allocation of the former central mass to either tail.
+The old quantile condition says that the total weight below \(t_*\) is
+at most \(s\sum_i W_i/(\ell+s)\), and reaches or exceeds this target
+when ties are included. Allocate movable mass up to the target, leaving
+deterministic ties in place. Hence \(t_*\) remains a quantile and the
+upper value is attained.
+
+Up to ordering, the two-date records have the form in the last paragraph
+of the proof of Theorem~\ref{th:tv}, with \(z=\alpha-q\). Interpolate
+the parameters \(z\) between the two extremizers period by period,
+preserving every summary. The dual minimum is continuous along this
+path, being the minimum of a jointly continuous function on a fixed
+compact interval. Apply the intermediate value theorem. A single date
+has identical normalized exposures whenever both totals are positive.
+\end{proof}
+
+\subsection{Computing the bounds}
+
+Each sum in \eqref{eq:block} is piecewise linear. Start at \(t=-1\)
+with value \(2s\sum_i B_i\) and incoming slope \(-s\sum_i W_i\).
+The slope increments below are in units of \(W_i(\ell+s)\).
+\begin{center}
+\begin{tabular}{lll}
+\toprule
+Sum & Knots in period \(i\) & Increments in the same order\\
+\midrule
+Lower & \(z_-,\ \mu,\ z_+\) & \(1-q,\ -(1-\theta),\ 1-p\)\\
+Upper & \(-1,\ \mu,\ 1\) & \(p,\ 1-\theta,\ q\)\\
+\bottomrule
+\end{tabular}
+\end{center}
+For example, above \(\mu\) the lower summand divided by \(W_i\) is
+\(\ell(t-\mu)+(\ell+s)(1-p)(z_+-t)^+\).
+Below \(\mu\) it is \(s(\mu-t)+(\ell+s)(1-q)(t-z_-)^+\).
+Their derivatives give the first row. Sort all knots, integrate the slope
+between neighbours and retain the smallest value in \(O(K\log K)\)
+time. The downward jump at \(\mu\) makes a local stopping rule unsafe.
+
+\paragraph{Numerical checks.}
+For six periods the lower value can also be found by enumerating the
+\(2^6\) assignments of \(L\) or \(R\) and solving the resulting weighted
+quantile problems. We use this slower calculation to test the sorted
+algorithm. For a single period we use \eqref{eq:tv} directly to avoid
+cancellation when one exposure is very small.
+
+\newpage
+\section{Three ways of specifying the calendar}
+
+\paragraph{Constant fees on blocks.}
+For a fixed partition simply sum \(a,b\) within each block before applying
+Theorem~\ref{th:range}. Coarsening removes feasible shocks. With one
+break at an arbitrary date, let \(A_k,B_k\) be the cumulative exposures
+through date \(k\) and \(W_k=A_k+B_k\). Then
+\begin{equation}\label{eq:break}
+ \Gamma_{\rm break}=\max_{k<m}
+ \frac{2|AB_k-BA_k|}{\max\{W_k,W-W_k\}} .
+\end{equation}
+For two levels \(u_L,u_R\) the budget implies
+\((u_L,u_R)=\tau(W-W_k,-W_k)\). The box limits
+\(|\tau|\le1/\max\{W_k,W-W_k\}\). Substitution gives \eqref{eq:break}
+in one pass, with zero support if \(W=0\).
+For \(A=B=1\) place \(1/n\) alternately on odd dates for A and
+even dates for B over \(2n\) dates. The unrestricted support is two,
+yet every cumulative difference is at most \(1/n\), so
+\(\Gamma_{\rm break}\le 2/n\).
+
+\paragraph{A common pattern chosen in advance.}
+Fix \(z\in[0,1]^{m+1}\) across paths. At settlement subtract the same
+weighted average from every component. Set \(u=c=0\) for \(W=0\). For \(W>0\),
+\begin{equation}\label{eq:shape}
+ u=z-\frac{w^\top z}{W}\ind,\qquad
+ c=(x+y)\left(d-\frac{B-A}{W}w\right),\qquad G-G(u)=h c^\top z .
+\end{equation}
+The pattern is known before trading. The common adjustment depends
+on the completed trades. A strictly preannounced rate is examined in
+Section~\ref{sec:locked}. Here \(z\) denotes a calendar, distinct from
+the scores in Section 2.
+
+\begin{proposition}\label{pr:order}
+For \(H(v)=\tfrac12\sum_j |v_j|\) and integrable coefficients,
+\begin{equation}\label{eq:order}
+ \max_{0\le z\le1}\E(c^\top z)
+ =H(\E c)\ \le\ \E H(c)\ \le\ \E\bigl[|x+y|\,\Gamma\bigr].
+\end{equation}
+\end{proposition}
+\begin{proof}
+The components of \(c\) sum to zero. Set \(z_j=1\) on positive mean
+components and zero elsewhere. Their sum equals half the absolute sum.
+Jensen's inequality gives the first bound. On a given path even the best
+settled pattern is feasible in \(\mathcal U\), proving the last bound.
+\end{proof}
+
+\paragraph{Hindsight.}
+The last term permits a different unrestricted shock on each path.
+The median construction, with fixed tie handling and the sign of \(x+y\),
+selects a measurable optimizer. Thus averaging the lower endpoints is
+exact for this information set. A forecaster cannot observe those paths
+at inception.
+
+A constant shift of a pattern adds nothing to \(c^\top z\) since
+\(c^\top\ind=0\). In particular, if the two records are proportional on
+every path, all three quantities in \eqref{eq:order} vanish even when
+the ratio of totals varies from path to path.
+
+\newpage
+\section{A test using random trading dates}\label{sec:phase}
+
+On a grid of 256 intervals the frequent rule updates at every date before
+expiry. Its comparator trades at entry and at \(4k+j\) for
+\(1\le k\le63\). The offset \(j\) is either zero or drawn uniformly
+from \(\{0,1,2,3\}\) once per path, independently of prices and hidden
+from the calendar designer. Every choice preserves the number of
+reviews and final liquidation. The first and last holding periods change.
+
+Write \(\mu_j=\E c_j^{\rm path}\), where \(c_j^{\rm path}\) denotes the
+entire coefficient vector under offset \(j\), and put
+\(\bar\mu=\tfrac14\sum_{j=0}^3\mu_j\).
+Let \(P\) replace each block \(D_k=\{4k,\ldots,4k+3\}\) by its mean,
+leaving \(0,1,2,3,256\) untouched.
+
+\begin{proposition}\label{pr:phase}
+Write \(v(D)^\pm=\sum_{i\in D}(\pm v_i)^+\). Then
+\begin{align}
+ H(\mu_0)-H(P\mu_0)
+   &=\sum_{k=1}^{63}\min\{\mu_0(D_k)^+,\mu_0(D_k)^-\},\label{eq:cancel}\\
+ |H(\bar\mu)-H(P\mu_0)|&\le H(\bar\mu-P\mu_0).\label{eq:remainder}
+\end{align}
+\end{proposition}
+\begin{proof}
+A block with positive and negative masses \(a,b\) contributes
+\((a+b)/2\) before averaging and \(|a-b|/2\) afterwards. Subtract and
+sum. The second assertion is the reverse triangle inequality.
+\end{proof}
+Exact cyclic shifts would give \(\bar\mu=P\mu_0\). A new trading date
+changes both holdings and subsequent turnover, so we measure the
+remainder. Same-sign blocks give no cancellation.
+
+\subsection{Market and trading rules}
+
+We simulate the pricing dynamics of Heston~\cite{heston} over one year,
+with stock and strike 100, interest rate 0.02 and zero dividends:
+\[
+ \begin{aligned}
+ dS_t&=rS_t\,dt+\sqrt{V_t}S_t\,dW_t^S,\\
+ dV_t&=2(0.04-V_t)\,dt+0.5\sqrt{V_t}\,dW_t^V,\qquad V_0=0.04,\\
+ d\langle W^S,W^V\rangle_t&=\rho\,dt,\qquad \rho=-0.7 .
+ \end{aligned}
+\]
+Full truncation~\cite{lord} uses the positive part of the auxiliary variance
+in the drift and diffusions and evolves log spot. Fourier quadrature of
+order 512 gives the initial call premium \(8.33579\). Each target is a
+Black--Scholes delta at the initial implied volatility \(18.5161\%\).
+The refined panel pairs adjacent Gaussian shocks divided by \(\sqrt2\)
+to couple 512 steps to 256, keeping all review times. The third panel
+changes only \(\rho\) to \(-0.2\) and reprices the option and its volatility.
+
+\newpage
+\section{Estimation and the effect of time resolution}
+
+As a second candidate for A we enter at the target, then project the
+previous holding onto \([\delta^{\rm target}-b,\delta^{\rm target}+b]\).
+Among ten widths in \([0,0.15]\), the minimum pilot mean squared error
+at 12 bp was \(6.0321\) at \(b=0.04\). Freeze this width for every test.
+This simple fitted rule follows the benchmarking question in
+\cite{benchmark,band}. No neural policy is trained here.
+
+There are 16,384 pilot and 65,536 independent test paths. For each
+mean the standard error is the sample standard deviation of the relevant
+pathwise contrast divided by \(\sqrt n\). Pairing is retained across rules,
+panels and offsets. These errors condition on the pilot. The fourth-moment
+argument in the frequency study applies on either fixed grid because
+holdings are bounded and the terminal cost grows at most linearly in
+the sum of spots.
+
+\paragraph{A simultaneous statement about strict wins.}
+Define \(R=0\) if \(G\le0\), \(R=\infty\) if \(G>0,\Gamma=0\), and
+\(R=|y-x|/\Gamma\) otherwise. By Theorem~\ref{th:range}, A wins for
+every admissible shock of size at most \(h\) precisely when \(R>h\).
+For each of \(J=72\) curves let \(\widehat S(h)\) be the sample fraction
+with \(R>h\) and \(S(h)=\Prob(R>h)\). With probability at least \(0.95\),
+\[
+ \max_{\rm curves}\sup_{0\le h\le f}|\widehat S(h)-S(h)|
+ \le\sqrt{\log(2J/0.05)/(2n)}=0.00780\quad\text{(rounded)} .
+\]
+Apply Massart's inequality~\cite{massart} to \(\arctan R\), assigning
+\(\pi/2\) to infinity, and take a union bound over three panels, two rules,
+fees \(5,10,12,20\) and three shock sets. This band covers probabilities.
+The standard errors of mean gaps below are pointwise.
+
+\begin{center}
+\small
+\begin{tabular}{lrrrr}
+\toprule
+& \multicolumn{2}{c}{Frequent versus periodic}
+& \multicolumn{2}{c}{Band versus periodic}\\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}
+Fees & Mean gap (SE) & Wins & Mean gap (SE) & Wins\\
+\midrule
+Flat & \(0.184\ (0.038)\) & 57.17\% & \(0.587\ (0.034)\) & 51.28\%\\
+Quarterly & \(0.081\ (0.038)\) & 55.64\% & \(0.508\ (0.034)\) & 50.16\%\\
+One break & \(0.062\ (0.038)\) & 55.43\% & \(0.487\ (0.034)\) & 49.91\%\\
+Every date & \(-0.704\ (0.039)\) & 46.78\% & \(0.015\ (0.033)\) & 44.24\%\\
+\bottomrule
+\end{tabular}
+\end{center}
+\noindent\textit{Table 1.} Baseline, \(f=10\) bp and \(h=4\) bp. Entries use
+the least favourable gap and the strict wins surviving each stress.
+Quarters begin at dates \(0,64,128,192\). The last includes liquidation.
+
+\medskip
+The band estimate for every date is less than half a standard error from
+zero. Winning often also need not imply smaller expected loss. At a flat
+20 bp the frequent rule wins on 53.43\% of paths, yet its mean gap is
+\(-0.813\) (SE \(0.044\)).
+
+\newpage
+\section{Recovering a comparison from partial records}
+
+To mimic a reporting constraint, retain each pair's flat errors and only
+the two totals and normalized total variation within each period. The
+hidden quantities are the date-by-date exposures. For the unrestricted
+adverse comparison Theorem~\ref{th:periods} gives the interval
+\[
+ [\,G-h|x+y|\,\overline\Gamma,\ G-h|x+y|\,\underline\Gamma\,].
+\]
+Hold the errors fixed as additional data. The bounds are sharp for the
+relaxed record problem. Compatibility with a given execution policy
+could narrow them. We can check coverage by restoring the original dates.
+
+\begin{center}
+\begin{tikzpicture}[x=11cm,y=0.78cm,font=\small]
+ \foreach \x in {-0.8,-0.6,-0.4,-0.2,0,0.2}{
+  \draw[black!18] (\x,0.52)--(\x,4.52);
+  \node[below] at (\x,.47) {\(\x\)};
+ }
+ \draw[black!55,densely dashed] (0,.52)--(0,4.52);
+ \node[anchor=east] at (-.845,4.96) {Periods};
+ \foreach \k/\y/\a/\b/\c in {
+  1/4/-0.746445/-0.427347/0.183963,
+  4/3/-0.764029/-0.524375/0.080715,
+  16/2/-0.774671/-0.589770/-0.034701,
+  64/1/-0.789213/-0.630208/-0.239705}{
+   \node[anchor=east] at (-.87,\y) {\(\k\)};
+   \draw[line width=0.85pt] (\a,\y)--(\b,\y);
+   \foreach \v in {\a,\b} \draw (\v,\y)++(0,-.12)--++(0,.24);
+   \fill (-.704447,\y) circle (2.1pt);
+   \draw[line width=.8pt] (\c,\y) circle (2.4pt);
+ }
+ \node at (-.30,-.50) {Mean squared-error gap};
+ \fill (-.77,5.8) circle (2.1pt);
+ \node[right] at (-.756,5.8) {All dates};
+ \draw[line width=.8pt] (-.46,5.8) circle (2.4pt);
+ \node[right] at (-.446,5.8) {Constant rate within each period};
+\end{tikzpicture}
+\end{center}
+\noindent\textit{Figure 1.} Each horizontal interval gives the range of
+the mean adverse gap consistent with the retained summaries. The filled
+dot uses the complete record. Open circles restrict the fee itself. All
+four rows reuse the same 65,536 paths at 10 bp with a 4 bp stress.
+
+\medskip
+With four periods, quarterly rates give \(0.081\). Once the timing
+within periods is allowed to vary, the entire estimated interval
+\([-0.764,-0.524]\) lies below zero. The full record gives \(-0.704\).
+The interval measures missing information. Its estimated width is
+\(0.240\) with paired Monte Carlo standard error \(0.0014\).
+
+Moving from one period to 64 shrinks the width from \(0.319\) to
+\(0.159\). The left endpoint moves left. Normalization uses different
+totals in each period, so local distances alone need not determine the
+distance at a coarser scale. The information sets need not be nested.
+
+\paragraph{Grid and leverage checks.}
+For the full record, doubling the simulation steps changes the mean
+adverse gap by \(0.0010\) (SE \(0.0061\)) for the frequent hedge and
+\(0.0111\) (SE \(0.0056\)) for the band. Weakening negative correlation
+changes the same quantities by \(-0.2999\) (SE \(0.0655\)) and
+\(-0.1559\) (SE \(0.0573\)). These paired differences probe two specific
+perturbations. A single grid refinement cannot establish a convergence rate.
+
+\newpage
+\section{A calendar fitted on separate paths}
+
+The frequent hedge's pilot selected the repeating pattern \(0,1,1,1\)
+before liquidation. This observation motivated a second experiment using
+fresh pilot and test streams. Fit one pattern to the fixed schedule and
+another to the uniform mixture. Each pattern is the positive-sign rule
+in Proposition~\ref{pr:order} applied to its pilot mean. Average the four
+squared-error gaps within each test path before computing standard errors.
+Averaging the four holdings before trading would define a different hedge.
+
+\begin{center}
+\begin{tikzpicture}[x=0.595cm,y=2.95cm,font=\small]
+ \foreach \y in {-0.8,-0.4,0,0.4}{
+   \draw[black!20] (0,\y)--(19,\y);
+   \node[left] at (0,\y) {\(\y\)};
+ }
+ \foreach \i/\j in {0/120,4/124,8/128,12/132,16/136,19/139}{
+   \draw[black!35] (\i,-.9)--(\i,-.93);
+   \node[below] at (\i,-.93) {\(\j\)};
+ }
+ \node[anchor=west] at (-.4,.61) {\(10^3\) times mean coefficient};
+ \draw[line width=.75pt] (10.4,.61)--(11.5,.61);
+ \fill (10.95,.61) circle (1.45pt);
+ \node[anchor=west] at (11.6,.61) {Fixed};
+ \draw[densely dashed] (14.8,.61)--(15.9,.61);
+ \node[anchor=west] at (16,.61) {Mixed};
+ \draw[line width=.75pt] plot[mark=*,mark size=1.35pt] coordinates {
+ (0,-0.80572) (1,0.29755) (2,0.30075) (3,0.29328) (4,-0.80981)
+ (5,0.29587) (6,0.29382) (7,0.29905) (8,-0.79046) (9,0.29857)
+ (10,0.29731) (11,0.29762) (12,-0.78682) (13,0.29785) (14,0.29931)
+ (15,0.29988) (16,-0.79833) (17,0.30036) (18,0.29433) (19,0.29609)
+ };
+ \draw[densely dashed,line width=.9pt] plot coordinates {
+ (0,0.01974) (1,0.02330) (2,0.02840) (3,0.02111) (4,0.01857)
+ (5,0.02233) (6,0.02102) (7,0.02446) (8,0.02979) (9,0.02099)
+ (10,0.02291) (11,0.02467) (12,0.02907) (13,0.01899) (14,0.02180)
+ (15,0.02278) (16,0.02477) (17,0.02181) (18,0.01680) (19,0.02201)
+ };
+ \node at (9.5,-1.23) {Review date};
+\end{tikzpicture}
+\end{center}
+\noindent\textit{Figure 2.} Test means in \eqref{eq:shape} for five
+successive blocks near midyear. The fitted scores below use all 257 dates.
+
+\medskip
+\begin{center}
+\small
+\begin{tabular}{lrrr}
+\toprule
+Quantity & Fixed & Mixed & Paired change (SE)\\
+\midrule
+Flat gap & 0.13947 & 0.14105 & \(0.00157\ (0.02266)\)\\
+Original pattern, per bp & 0.05186 & 0.00339 & \(-0.04847\ (0.00067)\)\\
+Own pattern, per bp & 0.05186 & 0.00442 & \(-0.04744\ (0.00066)\)\\
+Hindsight, per bp & 0.21936 & 0.21963 & \(0.00027\ (0.00022)\)\\
+\bottomrule
+\end{tabular}
+\end{center}
+\noindent\textit{Table 2.} Frequent versus periodic at 10 bp. The last
+three rows measure the decrease in the gap per bp of stress.
+
+\medskip
+The own-pattern score falls by \(91.48\%\) (delta-method SE \(0.13\)
+percentage points). If \(U,V\) are the two path scores, the estimated
+SE of \(1-\bar V/\bar U\) is the sample standard deviation of
+\(V-(\bar V/\bar U)U\) divided by \(\sqrt n|\bar U|\).
+At \(h=4\), the gaps are \(-0.0680\) (SE \(0.0389\)) and
+\(0.1234\) (SE \(0.0299\)). The first sign remains uncertain.
+
+As a diagnostic, evaluating \(H\) on the test means before projection,
+after projection and under mixing gives \(0.05186,0.00458,0.00461\).
+The right side of \eqref{eq:remainder} is \(0.00059\). These in-sample
+norms describe cancellation. Table 2 instead scores frozen pilot choices.
+
+\newpage
+\section{Rates fixed before the first trade}\label{sec:locked}
+
+The adjustment in \eqref{eq:shape} is known only at settlement. To fix
+every rate at inception, estimate a single shift using the pilot for each
+schedule and thereafter charge
+\[
+ m_z=\frac{\sum_i w_i^\top z}{\sum_i W_i},\qquad
+ f_j=f+h(z_j-m_z),\qquad
+ D_a=h\,a^\top(z-m_z\ind),\quad D_b=h\,b^\top(z-m_z\ind).
+\]
+Here \(i\) indexes pilot paths. Use the same averaging over offsets in
+the numerator and denominator for the mixture. The total additional bill
+is zero in the pilot aggregate. On a test path the gap reduction is
+\[
+ G-\{(y-D_b)^2-(x-D_a)^2\}
+ =2yD_b-2xD_a+D_a^2-D_b^2 .
+\]
+This check requires the quadratic terms. It tests the already fitted
+patterns without optimizing them again for this different objective.
+
+\begin{center}
+\small
+\begin{tabular}{lrrrr}
+\toprule
+& Settled & \multicolumn{3}{c}{Preannounced gap reduction at 4 bp}\\
+\cmidrule(lr){3-5}
+Panel & Reduction in score & Fixed & Mixed & Paired change (SE)\\
+\midrule
+Baseline & 91.48\% & 0.2334 & 0.0597 & \(-0.1737\ (0.0025)\)\\
+512 steps & 91.65\% & 0.2336 & 0.0598 & \(-0.1739\ (0.0025)\)\\
+\(\rho=-0.2\) & 90.51\% & 0.2810 & 0.0740 & \(-0.2070\ (0.0034)\)\\
+\bottomrule
+\end{tabular}
+\end{center}
+\noindent\textit{Table 3.} All patterns and shifts come from the baseline
+pilot. The first column uses the settlement adjustment. The last three
+use preannounced rates and report squared currency units.
+
+\medskip
+The fixed and mixed pilot shifts were \(0.36324\) and \(0.67068\).
+On baseline test paths the average extra pooled bills were \(0.000027\)
+(SE \(0.000107\)) and \(-0.000044\) (SE \(0.000194\)). Under weaker
+correlation these grew to \(0.00194\) and \(0.00332\). Even neutrality
+in expectation can fail when the market changes.
+
+\section{Interpretation}
+
+A deterministic schedule exposes the same dates to a common pattern on
+many paths. Mixing offsets cancels signed effects across paths. A stress
+chosen after observing each path retains access to its individual trading
+dates. The measured reduction concerns the sensitivity of a comparison.
+It gives no comparable reduction in fees, hedging risk or the supremum
+over unknown population patterns.
+
+A useful empirical test would fit patterns on dated bid--ask quotes, freeze
+them, and score later contracts with financing and closing trades intact.
+Market impact, dependence across overlapping contracts and a trader's
+response to quoted spreads would all need separate treatment. The present
+evidence concerns a single simulated option and fixed decision rules.
+
+\newpage
+\section*{Relation to earlier work}
+
+Cont and Vuleti\'c~\cite{cont} study hedging with simulated market
+scenarios. Muhle-Karbe, Ruf and Wang~\cite{benchmark} motivate fitting
+simple benchmarks to the same objective. Arzel and Lehdili~\cite{band}
+study structured no-trade policies. These questions motivate the paired
+paths and the fitted band used here. Chevalier et al.~\cite{liquidity}
+optimize execution under uncertain liquidity. Here the trading records
+are already given when we compare the allocation of costs.
+
+Mathematically, \(\Gamma/W\) is the mean absolute deviation about a
+median of the weighted score distribution. Its relation to inter-expected
+shortfall is established in \cite{bellini}. The three-point upper law
+is the classical mean and absolute deviation construction of Ben-Tal
+and Hochman~\cite{ben}. See also \cite{roos}. The specific questions
+here are the effect of a shared budget on hedge rankings, what pooled
+records identify across periods, and how the information available to
+the calendar designer changes a measured ranking. The
+\href{https://github.com/GandalfHello145/quant-finance/tree/main/research/timing}{simulation records}
+accompany this working paper.
+
+\begingroup\small
+\begin{thebibliography}{11}
+\setlength{\itemsep}{3pt}
+\bibitem{band} J. Arzel and N. Lehdili (2026).
+\href{https://arxiv.org/abs/2603.29994}{Bridging stochastic control and deep hedging:
+structural priors for no-transaction band networks}. Preprint, arXiv:2603.29994.
+\bibitem{bellini} F. Bellini, T. Fadina, R. Wang and Y. Wei (2022).
+\href{https://doi.org/10.1016/j.insmatheco.2022.07.009}{Parametric measures of variability
+induced by risk measures}. \emph{Insurance: Mathematics and Economics} 106, 270--284.
+\bibitem{ben} A. Ben-Tal and E. Hochman (1972).
+\href{https://doi.org/10.2307/3212616}{More bounds on the expectation of a convex
+function of a random variable}. \emph{Journal of Applied Probability} 9, 803--812.
+\bibitem{liquidity} E. Chevalier, Y. Hafsi, V. Ly Vath and S. Pulido (2026).
+\href{https://arxiv.org/abs/2506.11813}{Optimal execution under liquidity uncertainty}.
+Preprint, arXiv:2506.11813, revised April 2026.
+\bibitem{cont} R. Cont and M. Vuleti\'c (2026).
+\href{https://doi.org/10.1007/s10479-025-06867-3}{Data-driven hedging with generative models}.
+\emph{Annals of Operations Research} 366, 281--312.
+\bibitem{heston} S. L. Heston (1993).
+\href{https://doi.org/10.1093/rfs/6.2.327}{A closed-form solution for options with stochastic
+volatility with applications to bond and currency options}.
+\emph{Review of Financial Studies} 6, 327--343.
+\bibitem{lord} R. Lord, R. Koekkoek and D. van Dijk (2010).
+\href{https://doi.org/10.1080/14697680802392496}{A comparison of biased simulation schemes
+for stochastic volatility models}. \emph{Quantitative Finance} 10, 177--194.
+\bibitem{massart} P. Massart (1990).
+\href{https://doi.org/10.1214/aop/1176990746}{The tight constant in the
+Dvoretzky--Kiefer--Wolfowitz inequality}. \emph{Annals of Probability} 18, 1269--1283.
+\bibitem{benchmark} J. Muhle-Karbe, J. Ruf and W. Wang (2026).
+\href{https://papers.ssrn.com/sol3/papers.cfm?abstract_id=7737700}{Benchmarking deep hedging}.
+Working paper, SSRN 7737700, 21 November.
+\bibitem{roos} E. Roos, R. Brekelmans, W. van Eekelen, D. den Hertog and J. S. H. van
+Leeuwaarden (2022). \href{https://doi.org/10.1016/j.ejor.2021.12.010}{Tight tail probability bounds
+for distribution-free decision making}. \emph{European Journal of Operational Research}
+299, 931--944.
+\end{thebibliography}
+\endgroup
+\end{document}

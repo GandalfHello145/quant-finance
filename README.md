@@ -1,138 +1,126 @@
-# Trading costs and the frequency of delta hedging in the Heston model
+# Hedge rankings at fixed total trading cost
 
 Bakir Nahi
 
-[Article (PDF)](paper/article.pdf) · [Mathematical supplement (PDF)](paper/supplement.pdf) · [LaTeX source](paper/article.tex) · [Numerical results](research/baseline/report.md)
+[Working paper (PDF)](paper/timing.pdf) · [LaTeX source](paper/timing.tex) · [Results and replication](research/timing/) · [References](docs/references.md)
 
-A call writer can adjust a stock hedge at 256 dates before expiry or at 64.
-With no trading costs, the more frequent hedge has the smaller mean squared
-error in both simulations. At a fee of 12 basis points the two samples give
-opposite rankings. We estimate the fee at which the two schedules are
-equally accurate and the sampling uncertainty in that estimate.
+A call writer can adjust a hedge at 256 dates or at 64. Suppose both
+accounts pay the same rate on each date and their combined bill stays
+fixed. Can a change in **when** fees are high reverse the ranking?
 
-## The break-even fee
+It can. On a four-date example, moving 0.03015 between the two accounts
+reverses the ordering of their absolute errors. The paper derives the
+exact range of squared-error differences for any pair of trading records.
+It then asks how much of that range can be recovered when only periodic
+summaries survive.
 
-<p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="paper/excerpts/comparison-dark.svg">
-    <img src="paper/excerpts/comparison-light.svg" alt="The difference in mean squared errors increases with the one-way fee. Sample I crosses zero at 10.92 basis points and sample II at 12.76.">
-  </picture>
-</p>
-
-*Figure 1.* Mean squared error for 256 trading dates minus that for 64.
-The dots mark the two estimates at 12 basis points. A negative difference
-favours more frequent trading.
-
-Within each sample the two schedules use the same 8,192 simulated stock
-paths. Subtracting the squared errors on each path preserves their
-covariance in the standard error calculation.
-
-| Sample | Break-even fee (bp) | Standard error (bp) | Difference in MSE at 12 bp | Standard error of the difference |
-|:---|---:|---:|---:|---:|
-| I | 10.92 | 1.30 | 0.090 | 0.107 |
-| II | 12.76 | 1.26 | −0.067 | 0.113 |
-
-The two fee estimates differ by 1.84 basis points. The estimated standard
-error of their difference is 1.81 basis points. Neither simulation resolves
-which schedule has the smaller expected squared error at 12 basis points.
-
-[Paired estimates](paper/paired.csv) · [Quadratic coefficients](paper/frontier.csv) · [Simulation code](scripts/hedge_frontier.py)
-
-## Stock dynamics and the hedge
-
-The call expires in one year. The stock price and strike are both 100,
-the annual interest rate is 2%, and the stock pays no dividends. Under
-the pricing measure the stock price and its instantaneous variance satisfy
+## What a quarterly record can tell us
 
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="paper/excerpts/heston-dark.svg">
-    <img src="paper/excerpts/heston-light.svg" alt="Heston model. The stock has drift rS and diffusion S√v. The variance has drift κ(θ−v) and diffusion ξ√v. The Brownian drivers have correlation ρ.">
+    <source media="(prefers-color-scheme: dark)" srcset="paper/excerpts/bounds-dark.svg">
+    <img src="paper/excerpts/bounds-light.svg" alt="Intervals inferred from 1, 4, 16 and 64 reporting periods each contain the full-record mean gap of minus 0.704. Restricting fees to a constant within each quarter gives plus 0.081.">
   </picture>
 </p>
 
-The Fourier price is 8.33579. Both hedges use the Black–Scholes delta
-with the initial implied volatility of 18.5161% held fixed. The writer
-pays a fee on the opening purchase, each adjustment and liquidation.
+*Figure 1.* A positive gap favours frequent rebalancing. Open circles
+hold fees constant within each period. Horizontal lines give the range
+of worst-case mean gaps when fees may vary within periods. The filled
+dots use the complete trading records.
 
-Let *X* denote terminal profit before fees and *D* the terminal cost of
-one basis point, including interest. If a change in the fee leaves the
-trades unchanged, a fee of *b* basis points reduces profit by *bD* on
-each path. Squaring and averaging gives equation (5) of the article.
+With quarterly fees the estimated gap is **+0.081**. When only the
+records are quarterly, the interval is **−0.764 to −0.524**. The
+calculation retains each hedge’s total financed turnover and the total
+variation distance between their normalized trade sizes within each
+period. The interval measures how much information was lost in aggregation.
+
+[Bounds by reporting period](research/timing/aggregation.csv) · [Algorithm](scripts/aggregation.py) · [Two-date construction](scripts/compression.py) · [Proof and construction, pp. 3–5](paper/timing.pdf#page=3)
+
+## The exact range
+
+Write the two terminal errors under flat fees as *x* and *y*. The gap
+is the second squared error minus the first. A common change of at most
+*h* basis points on each date gives the interval in Theorem 2.
 
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="paper/excerpts/hedge-dark.svg">
-    <img src="paper/excerpts/hedge-light.svg" alt="Mean squared error equals mean X squared minus twice b times mean XD plus b squared times mean D squared. Each mean is taken over n paths.">
+    <source media="(prefers-color-scheme: dark)" srcset="paper/excerpts/range-dark.svg">
+    <img src="paper/excerpts/range-light.svg" alt="The gap moves in either direction by at most h times the absolute sum of the errors times Gamma. Gamma is the minimum over lambda of the sum of absolute residuals d minus lambda w.">
   </picture>
 </p>
 
-In sample I, nearly half the increase in the difference between the two
-schedules at 12 basis points comes from the cross term. Omitting that term
-would reverse the ranking. The [cash account](docs/hedging.md) shows how
-the cost of each trade accrues to expiry.
+The residual compares the difference in the two fee exposures with
+their sum, date by date. A weighted median gives the minimizing
+multiplier. The proof constructs a fee schedule attaining each endpoint.
+The [implementation](scripts/fee_geometry.py) also allows unequal limits
+on fee increases and decreases.
 
-## Sampling error and time discretization
-
-The Fourier price *C* refers to continuous time. For a simulation with
-time step *h*, let *Pₕ* be the discounted call payoff and *Cₕ* its expectation.
-For *N* independent copies with finite variance, Proposition 8.1 of the
-[supplement](paper/supplement.pdf) gives
+## Shifting a periodic hedge
 
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="paper/excerpts/sampling-dark.svg">
-    <img src="paper/excerpts/sampling-light.svg" alt="The mean squared pricing error equals Var(Pₕ) divided by N plus the squared bias (Cₕ − C)². The cross term vanishes because the sample mean has expectation Cₕ.">
+    <source media="(prefers-color-scheme: dark)" srcset="paper/excerpts/phase-dark.svg">
+    <img src="paper/excerpts/phase-light.svg" alt="On dates 120 to 139 the fixed hedge has a negative spike every fourth date. Averaging over four offsets almost cancels this oscillation.">
   </picture>
 </p>
 
-Doubling the path count halves the variance term. The bias term stays
-fixed. The [time-step experiment](research/baseline/time_convergence.csv)
-varies the grid from 8 to 512 steps. Each independent observation in that
-experiment is the mean of an antithetic pair.
+*Figure 2.* Each point measures how a fee change on that date affects
+the comparison. The dashed curve averages four possible trading schedules.
+
+In a second experiment the periodic hedge shifts its 63 reviews after
+entry by a single random offset of zero to three dates. We fit a common
+fee pattern on 16,384 pilot paths for each schedule and evaluate it on
+65,536 fresh paths. A final adjustment preserves the combined bill on
+each path.
+
+| Decrease in the mean gap per basis point | Fixed dates | Random offset |
+|---|---:|---:|
+| Pattern fitted on pilot paths | 0.05186 | 0.00442 |
+| Worst case chosen after observing each path | 0.21936 | 0.21963 |
+
+The **91.5%** reduction concerns sensitivity to the fitted pattern.
+The worst case barely changes. The experiment uses one simulated Heston
+option. It provides no estimate of savings on actual trades.
+
+[Paired estimates](research/timing/phase.csv) · [Rates fixed before trading](research/timing/phase_checks.csv) · [Test by date](research/timing/phase_dates.csv) · [Simulation](scripts/phase.py)
+
+## Papers and derivations
+
+- [Hedge rankings at fixed total trading cost](paper/timing.pdf) develops the bounds, proofs and experiments above.
+- [Trading costs and the frequency of delta hedging](paper/article.pdf) studies a constant fee. The [earlier study](docs/constant-fees.md) includes the break-even estimates and their uncertainty.
+- [Mathematical supplement](paper/supplement.pdf) derives the pricing equation, transform, simulation and financing conventions.
+- [Hedging errors and simulation benchmarks](paper/methods.pdf) derives residual variance, tail losses and a signed discretization benchmark.
 
 ## Reproduction
 
-The experiments use synthetic prices and risk-neutral paths. They require
-Python 3.11 or later and run offline after installation. From a checkout
-of this repository, run
+The Python experiments use synthetic data. From a checkout with Python 3.11 or later, run
 
 ```bash
 python -m venv .venv
 source .venv/bin/activate
 python -m pip install -e .
-python -m svlab run --config configs/quick.json --output artifacts/quick
-python -m svlab verify artifacts/quick
+make timing
+make test
 ```
 
-On Windows, activate with `.venv\Scripts\activate`. The [full study](configs/research.json)
-uses 65,536 pricing paths and 8,192 hedging paths. The [manifest](research/baseline/manifest.json)
-records the source and artifact hashes. The Python dependencies for this run
-are in [requirements-repro.txt](requirements-repro.txt).
+The [replication notes](research/timing/) identify the inputs, random streams
+and output columns. The [original numerical study](research/baseline/report.md)
+uses a separate [configuration](configs/research.json) and
+[dependency list](requirements-repro.txt).
 
 ```bash
 python -m svlab run --config configs/research.json --output artifacts/research
 python -m svlab verify artifacts/research
 make frontier
-python -m unittest discover -s tests -v
+make surface
 ```
 
-`make frontier` reproduces both samples and checks the quadratic against a
-separate cash calculation at 7 basis points. `make surface` regenerates the
-[1,342 synthetic quotes](research/surface.csv) at monthly maturities.
+Run `make article` with pdfLaTeX to compile the four papers.
+`make excerpts` uses pdfLaTeX and PyMuPDF 1.26.6 to export the equations
+and TikZ figures as vector paths for both GitHub themes. `make math-check`
+checks the source fingerprints and scans Markdown and notebooks for uncompiled formulas.
 
-### Manuscript
-
-`make article` compiles the article and supplement with pdfLaTeX.
-The [article](paper/article.tex) is self-contained.
-The [supplement](paper/supplement.tex) includes [foundations.tex](paper/foundations.tex).
-After editing the theory or financing chapters, run `python scripts/article.py`
-with Pandoc 3. Run `make excerpts` with pdfLaTeX and PyMuPDF 1.26.6 to
-refresh the equations and figure on this page. `make math-check` checks the
-excerpts and compiles the mathematical expressions in the documentation
-and notebooks.
-
-### Numerical methods
+## Numerical methods
 
 | Topic | Derivation or experiment |
 |---|---|

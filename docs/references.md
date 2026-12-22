@@ -1,6 +1,26 @@
 # Research sources and method provenance
 
-Sources were checked on 7 September 2026 against author, university, research archive, or publisher records. The project implements selected methods and supplies its own worked derivations and experiments. It does not claim to reproduce every algorithm, numerical result, or theorem in a cited paper. Bibliographic entries for reference managers are in [references.bib](references.bib).
+The [fee timing paper](../paper/timing.pdf) uses recent work on hedging with costs
+alongside earlier results on dispersion. The references below describe
+the role of each paper. The [BibTeX file](references.bib) includes both studies.
+
+## Fee timing and matched comparisons
+
+- [Cont and Vuletić (2026), *Data-driven hedging with generative models*](https://doi.org/10.1007/s10479-025-06867-3), *Annals of Operations Research* 366, 281–312. Section 2.3 discusses the cross terms caused by putting costs inside a squared loss. The fee timing paper retains those terms and identifies the constraint under which they simplify.
+- [Muhle-Karbe, Ruf and Wang (2026), *Benchmarking Deep Hedging*](https://papers.ssrn.com/sol3/papers.cfm?abstract_id=7737700), working paper dated 21 November. The fitted benchmark motivates selecting a simple band under a common objective. Our band has one fitted width and a fixed delta target.
+- [Arzel and Lehdili (2026), *Bridging Stochastic Control and Deep Hedging*](https://arxiv.org/abs/2603.29994), preprint. The experiments use a projection onto a no-trade interval. All parameters are fixed before evaluation.
+- [Chevalier, Hafsi, Ly Vath and Pulido, *Optimal Execution under Liquidity Uncertainty*](https://arxiv.org/abs/2506.11813), preprint revised in 2026. Their execution problem allows a liquidity state to affect decisions. The new comparison conditions on the trades that occurred.
+
+## Mathematical antecedents
+
+- [Bellini, Fadina, Wang and Wei (2022)](https://doi.org/10.1016/j.insmatheco.2022.07.009) relate absolute deviation about the median to inter-Expected Shortfall. The normalized symmetric support in Theorem 2 is this deviation under exposure weights.
+- [Ben-Tal and Hochman (1972)](https://doi.org/10.2307/3212616) give bounds on convex expectations with a known mean and absolute deviation. The three-point upper distribution in Theorem 4 is an instance of this construction.
+- [Roos, Brekelmans, van Eekelen, den Hertog and van Leeuwaarden (2022)](https://doi.org/10.1016/j.ejor.2021.12.010) study distribution-free tail bounds using related moment information. The present problem minimizes a sum over a common scalar across reporting periods.
+- [Massart (1990)](https://doi.org/10.1214/aop/1176990746) gives the empirical distribution inequality used for the simultaneous strict-win curves. The reported standard errors for mean gaps use a separate paired calculation.
+
+## Pricing, simulation and calibration
+
+The earlier numerical study uses the sources below. Its results were generated independently of the fee timing experiments.
 
 | Source | Role in this project | Scope qualification |
 |---|---|---|
@@ -42,4 +62,4 @@ Sources were checked on 7 September 2026 against author, university, research ar
 
 ## Reading route
 
-Read [theory.md](theory.md) Sections 1–6 together with Heston and Lewis for the model-to-price derivation. Then read Sections 7–9 with Lord et al., Giles, and Owen to understand which errors each estimator addresses. Read Section 10 with Cui et al. before interpreting fitted parameters. Finish with [hedging.md](hedging.md) and the general-distribution expected-shortfall papers before comparing hedge-loss tails.
+Read the [mathematical supplement](../paper/supplement.pdf), Sections 1–6, together with Heston and Lewis for the model-to-price derivation. Then read Sections 7–9 with Lord et al., Giles, and Owen to understand which errors each estimator addresses. Read Section 10 with Cui et al. before interpreting fitted parameters. Finish with [hedging.md](hedging.md) and the general-distribution expected-shortfall papers before comparing hedge-loss tails.

@@ -35,12 +35,22 @@ def selections():
     }
 
 
+def timing_selections():
+    article = (PAPER / 'timing.tex').read_text()
+    preamble = article.split(r'\begin{document}')[0]
+    start = r'\begin{equation}\label{eq:range}'
+    formula = article.split(start)[1].split(r'\end{equation}')[0].strip()
+    bounds, phase = re.findall(r'\\begin{tikzpicture}.*?\\end{tikzpicture}', article, re.S)
+    return preamble, {'range': r'\[' + formula + r'\]', 'bounds': bounds, 'phase': phase}
+
+
 def stamp(preamble, body):
     return hashlib.sha256((preamble + body).encode()).hexdigest()
 
 
 def check(preamble, excerpts):
-    readme = (ROOT / 'README.md').read_text()
+    readme = ((ROOT / 'README.md').read_text()
+              + (ROOT / 'docs/constant-fees.md').read_text())
     for name, body in excerpts.items():
         for theme in ['light', 'dark']:
             file = OUTPUT / f'{name}-{theme}.svg'
@@ -95,7 +105,8 @@ def build(preamble, excerpts):
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--check', action='store_true')
-    preamble, excerpts = selections()
-    if not parser.parse_args().check:
-        build(preamble, excerpts)
-    check(preamble, excerpts)
+    only_check = parser.parse_args().check
+    for preamble, excerpts in (selections(), timing_selections()):
+        if not only_check:
+            build(preamble, excerpts)
+        check(preamble, excerpts)

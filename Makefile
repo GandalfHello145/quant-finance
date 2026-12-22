@@ -8,14 +8,19 @@ research:
 cpp:
 	$(MAKE) -C cpp
 
-.PHONY: frontier article math-check
+.PHONY: frontier timing article math-check
 frontier:
 	PYTHONPATH=src python scripts/hedge_frontier.py
+timing:
+	PYTHONPATH=src python -m scripts.timing
+	PYTHONPATH=src python -m scripts.phase
+	PYTHONPATH=src python -m scripts.aggregation
 article:
-	cd paper && for doc in article supplement; do \
+	cd paper && for doc in article supplement methods timing; do \
 		for pass in 1 2 3; do \
-			pdflatex -halt-on-error -interaction=nonstopmode "$$doc.tex" || exit 1; \
+			pdflatex -no-shell-escape -file-line-error -halt-on-error -interaction=nonstopmode "$$doc.tex" || exit 1; \
 		done; \
+		if grep -E 'Overfull|Missing character|LaTeX Warning:|pdfTeX warning' "$$doc.log"; then exit 1; fi; \
 	done
 math-check:
 	python scripts/check_math.py
