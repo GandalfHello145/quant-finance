@@ -5,7 +5,7 @@ import csv
 root = Path(__file__).resolve().parents[1]
 with (root/'web/surface.csv').open() as stream:
     iv = {(int(r['strike']),int(r['months'])):float(r['iv']) for r in csv.DictReader(stream)}
-ramp = [(79,64,209),(40,102,246),(23,159,221),(19,188,187),(120,217,147),(243,223,99)]
+ramp = [(36,81,140),(46,140,197),(89,192,202),(167,214,188),(247,207,128),(243,122,57)]
 
 
 def color(v):
@@ -29,18 +29,19 @@ def line(seq,stroke='#91afde',opacity=.26,width=1):
 
 out = ['''<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="428" viewBox="0 0 1200 428" role="img">
 <title>Volatility Lab. Explore a synthetic Heston volatility surface.</title>
-<defs><radialGradient id="bg" cx=".78" cy=".2" r=".75"><stop stop-color="#1b3968"/><stop offset="1" stop-color="#0b1933"/></radialGradient></defs>
-<rect width="1200" height="428" rx="18" fill="url(#bg)"/>
-<g font-family="DejaVu Sans,sans-serif" fill="#ffffff">
-<path d="M56 59q10-18 20 0t20-8M56 67q10-18 20 0t20-8M56 75q10-18 20 0t20-8" fill="none" stroke="#77e6db" stroke-width="2.7"/>
-<text x="113" y="71" font-size="18" font-weight="bold" letter-spacing="3">VOLATILITY LAB</text>
-<g font-size="64" letter-spacing="-2" font-family="Liberation Serif,Georgia,serif">
-<text x="52" y="166">Stochastic volatility</text>
-<text x="52" y="238" fill="#86eee2" font-style="italic">in practice</text></g>
-<text x="56" y="284" fill="#cfdef4" font-size="20">Pricing, hedging and model risk under Heston</text>
-<rect x="55" y="326" width="280" height="56" rx="11" fill="#edfafc"/>
-<text x="195" y="361" fill="#122849" text-anchor="middle" font-size="20" font-weight="bold">Open interactive lab</text>
-<text x="1140" y="55" text-anchor="end" fill="#bdd5f3" font-size="16" letter-spacing="2">IMPLIED VOLATILITY</text>''']
+<rect width="1200" height="428" fill="#14181d"/>
+<g font-family="Liberation Sans,Arial,sans-serif" fill="#f3f5f7">
+<g transform="translate(52 48) scale(1.45)"><path fill="#ff8040" d="M0 5 7 5 12 23 5 23Z M8 23 15 23 23 1 16 1Z M17 23 24 23 31 5 24 5Z"/></g>
+<text x="113" y="78" font-size="35" font-weight="bold" letter-spacing="-1">Volatility Lab</text>
+<text x="52" y="136" font-size="25">Heston pricing and model risk</text>
+<line x1="52" y1="167" x2="462" y2="167" stroke="#42474f"/>
+<g font-family="Liberation Mono,monospace" font-size="21" fill="#bcc5cf">
+<text x="52" y="210">Strike</text><text x="462" y="210" text-anchor="end" fill="#ffffff">100.00</text>
+<text x="52" y="248">Maturity</text><text x="462" y="248" text-anchor="end" fill="#ffffff">12 months</text>
+<text x="52" y="286">Implied volatility</text><text x="462" y="286" text-anchor="end" fill="#ff8b4b">18.52%</text></g>
+<line x1="52" y1="312" x2="462" y2="312" stroke="#42474f"/>
+<text x="52" y="375" fill="#92d5ec" font-size="22">Open interactive research</text>
+<text x="1140" y="48" text-anchor="end" fill="#b1bac1" font-size="17">European call · Synthetic data</text>''']
 for k in range(70,131,5):
     line([pos(k,m,True) for m in (3,24)])
 for m in range(3,25,3):
@@ -58,7 +59,7 @@ line([pos(100,m) for m in range(3,25)],'white',.96,2)
 line([pos(k,12) for k in range(70,131)],'white',.96,2)
 x,y=pos(100,12)
 out.append(f'''<circle cx="{x}" cy="{y}" r="7" stroke="white" stroke-width="3" fill="#152841"/>
-<rect x="{x-48}" y="{y-57}" width="96" height="37" rx="7" fill="#0c1a34"/>
+<rect x="{x-48}" y="{y-57}" width="96" height="37" rx="2" fill="#0c1116"/>
 <text x="{x}" y="{y-32}" font-size="19" text-anchor="middle">{iv[100,12]:.2%}</text>
 <g fill="#c6d6ef" font-size="17"><text x="710" y="385">Strike</text>
 <text x="1045" y="366">Maturity</text></g></g></svg>''')

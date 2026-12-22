@@ -1,5 +1,6 @@
 """Bundle the lab into one offline HTML file. Regenerate the dense grid on request."""
 import argparse
+import base64
 import csv
 import json
 from pathlib import Path
@@ -48,7 +49,15 @@ def bundle():
         'ref': json.loads((BASE / 'results.json').read_text())['benchmark']['fourier_price'],
     }
     text = (WEB / 'index.html').read_text()
-    for tag, content in [('CSS', (WEB / 'style.css').read_text()),
+    fonts = WEB / "fonts"
+    license_text = "\n".join(f.read_text() for f in sorted(fonts.glob("*.txt")))
+    css = "/*\n" + license_text + "*/\n"
+    for file in sorted(fonts.glob("*.woff")):
+        font = base64.b64encode(file.read_bytes()).decode()
+        css += (f"@font-face{{font-family:{file.stem};font-display:swap;"
+                f"src:url(data:font/woff;base64,{font}) format('woff')}}\n")
+    css += (WEB / 'style.css').read_text()
+    for tag, content in [('CSS', css),
                          ('DATA', json.dumps(data, allow_nan=False, separators=(',', ':'))),
                          ('JS', (WEB / 'app.js').read_text())]:
         assert text.count('/*' + tag + '*/') == 1

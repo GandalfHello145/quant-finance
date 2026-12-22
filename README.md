@@ -4,18 +4,19 @@
 
 **[Open the interactive lab](https://heston-volatility-lab.gandalf145.chatgpt.site/)** · [Research article (PDF)](paper/article.pdf) · [LaTeX source](paper/article.tex) · [Notebooks](#notebooks) · [Results](research/baseline/report.md)
 
-What changes when a trader pays to hedge? Start with a synthetic one-year
-call worth **8.33579**. Vary the trading fee, inspect its implied volatility,
-or trace the price back to the mathematics and the code.
+A reproducible study of pricing, calibration and hedging under Heston dynamics.
+The reference contract is a one-year European call with spot and strike 100,
+a 2% annual rate and zero dividends. The Fourier price is **8.33579** and
+the implied volatility is **18.52%**.
 
 | Explore in your browser | Try this |
 |---|---|
-| [Volatility surface](https://heston-volatility-lab.gandalf145.chatgpt.site/#surface) | Rotate the surface and change strike or maturity across 1,342 contracts. Select **Smile** to see a single maturity. |
+| [Volatility surface](https://heston-volatility-lab.gandalf145.chatgpt.site/#surface) | Select a quote in the table or rotate the surface. **Smile** fixes maturity and **Term structure** fixes strike. |
 | [Hedging costs](https://heston-volatility-lab.gandalf145.chatgpt.site/#hedging) | Set a fee of 12 basis points. Switch between **Baseline** and **Replication** to see the schedules change rank. |
 | [Monte Carlo](https://heston-volatility-lab.gandalf145.chatgpt.site/#sampling) | Compare four confidence intervals, then check whether doubling the grid from 32 to 64 steps moves the estimate closer to the reference. |
 | [Calibration](https://heston-volatility-lab.gandalf145.chatgpt.site/#calibration) | Select **Fit 3**. Compare the change in mean reversion with the error on unseen contracts. |
 
-The browser lab uses synthetic data. You can also [download the standalone lab](https://github.com/GandalfHello145/quant-finance/raw/refs/heads/main/lab/index.html) and open it offline. No Python installation or API key is needed to explore the results.
+The browser lab uses 1,342 synthetic contracts. Export the current chart as PNG or its data as CSV. You can also [download the standalone lab](https://github.com/GandalfHello145/quant-finance/raw/refs/heads/main/lab/index.html) and open it offline. No Python installation or API key is needed to explore the results.
 
 ## Try a hedge on GitHub
 
@@ -183,6 +184,8 @@ To recalculate the dense surface with the Python pricer, use `make lab-grid`.
 The original 28 benchmark contracts are checked against this grid in the test
 suite. The remaining views read the saved research tables. The public site
 is a published copy of the bundle and is updated separately.
+
+The standalone lab embeds Latin and Greek font subsets based on [IBM Plex Sans](web/fonts/ibm-plex-sans-OFL.txt) and [DM Mono](web/fonts/dm-mono-OFL.txt) under the SIL Open Font License.
 
 ## Reproduce the article
 
